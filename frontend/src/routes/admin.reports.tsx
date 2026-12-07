@@ -42,9 +42,9 @@ function ReportsPage() {
 
   // Main reports queries
   const weeklyQ = useQuery({ queryKey: ["reports", "weekly"], queryFn: () => reportsApi.weekly() });
-  const membersQ = useQuery({
-    queryKey: ["members", "all"],
-    queryFn: () => membersApi.list({ limit: 10000 }),
+  const overviewQ = useQuery({
+    queryKey: ["reports", "overview"],
+    queryFn: () => reportsApi.overview(),
   });
 
   const dailyStatsQ = useQuery({
@@ -52,6 +52,7 @@ function ReportsPage() {
     queryFn: () => reportsApi.daily(selectedDay),
     enabled: period === "day",
     refetchInterval: period === "day" ? 30000 : false,
+    refetchIntervalInBackground: false,
   });
 
   const monthlyStatsQ = useQuery({
@@ -66,21 +67,23 @@ function ReportsPage() {
     enabled: period === "year",
   });
 
-  const members = membersQ.data?.items ?? [];
+  const overview = overviewQ.data ?? {
+    totalMembers: 0,
+    activePaid: 0,
+    expired: 0,
+    unpaidCount: 0,
+    activeRevenue: 0,
+    unpaidDues: 0,
+    byPlan: [],
+  };
   const weekly = (weeklyQ.data?.days ?? []).map((d) => ({
     date: format(parseISO(d.date), "EEE"),
     meals: d.meals,
   }));
 
-  const active = members.filter(
-    (m) => !m.isLeft && m.subscription.isPaid && daysRemaining(m.subscription.endDate) >= 0,
-  );
   const totalRev =
-    weeklyQ.data?.estimatedMonthlyRevenue ??
-    active.reduce((s, m) => s + m.subscription.pricePerMonth, 0);
-  const unpaidDues = members
-    .filter((m) => !m.isLeft && !m.subscription.isPaid)
-    .reduce((s, m) => s + m.subscription.pricePerMonth, 0);
+    weeklyQ.data?.estimatedMonthlyRevenue ?? overview.activeRevenue;
+  const unpaidDues = overview.unpaidDues;
   const totalMealsWeek = weekly.reduce((s, d) => s + d.meals, 0);
   const avgPerDay = (totalMealsWeek / 7).toFixed(1);
 
@@ -377,7 +380,7 @@ function ReportsPage() {
               {formatINR(totalRev)}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
-              {active.length} paid active members
+              {overview.activePaid} paid active members
             </div>
           </div>
           <div className="rounded-lg border p-4">
@@ -386,7 +389,7 @@ function ReportsPage() {
               {formatINR(unpaidDues)}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
-              {members.filter((m) => !m.subscription.isPaid).length} unpaid members
+              {overview.unpaidCount} unpaid members
             </div>
           </div>
         </div>

@@ -24,15 +24,16 @@ export const Route = createFileRoute("/admin/analytics")({
 });
 
 function AdminAnalytics() {
-  const membersQ = useQuery({
-    queryKey: ["members", "all"],
-    queryFn: () => membersApi.list({ limit: 10000 }),
+  const overviewQ = useQuery({
+    queryKey: ["reports", "overview"],
+    queryFn: () => reportsApi.overview(),
   });
   
   const summaryQ = useQuery({
     queryKey: ["usage", "summary"],
     queryFn: () => usageApi.summaryToday(),
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
   
   const trendQ = useQuery({
@@ -40,23 +41,19 @@ function AdminAnalytics() {
     queryFn: () => reportsApi.getDailyTrend(7),
   });
 
-  const members = membersQ.data?.items ?? [];
+  const overview = overviewQ.data ?? {
+    totalMembers: 0,
+    activePaid: 0,
+    expired: 0,
+    unpaidCount: 0,
+    activeRevenue: 0,
+    unpaidDues: 0,
+    byPlan: [],
+  };
   const summary = summaryQ.data ?? { Breakfast: 0, Lunch: 0, Dinner: 0, total: 0 };
   const trendData = trendQ.data ?? [];
 
-  const active = members.filter(
-    (m) => !m.isLeft && m.subscription.isPaid && daysRemaining(m.subscription.endDate) >= 0,
-  );
-  const expired = members.filter((m) => !m.isLeft && daysRemaining(m.subscription.endDate) < 0);
-  const revenue = active.reduce((s, m) => s + m.subscription.pricePerMonth, 0);
-
-  const planCounts: Record<string, number> = {};
-  members.forEach((m) => {
-    if (!m.isLeft) {
-      planCounts[m.subscription.planLabel] = (planCounts[m.subscription.planLabel] || 0) + 1;
-    }
-  });
-  const planChart = Object.entries(planCounts).map(([name, value]) => ({ name, value }));
+  const planChart = overview.byPlan.map((p) => ({ name: p.planLabel, value: p.count }));
   const COLORS = [
     "hsl(245 75% 60%)",
     "hsl(150 60% 50%)",
@@ -66,7 +63,7 @@ function AdminAnalytics() {
     "hsl(290 60% 60%)",
   ];
 
-  if (membersQ.isLoading) {
+  if (overviewQ.isLoading) {
     return <GhostLoader size="fullscreen" />;
   }
 
@@ -84,12 +81,12 @@ function AdminAnalytics() {
           Overall Metrics
         </h3>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
-          <StatCard icon={Users} label="Total Members" value={members.length} accent="primary" />
-          <StatCard icon={CreditCard} label="Active Plans" value={active.length} accent="success" />
+          <StatCard icon={Users} label="Total Members" value={overview.totalMembers} accent="primary" />
+          <StatCard icon={CreditCard} label="Active Plans" value={overview.activePaid} accent="success" />
           <StatCard
             icon={AlertTriangle}
             label="Expired"
-            value={expired.length}
+            value={overview.expired}
             accent="destructive"
           />
           <StatCard
@@ -102,7 +99,7 @@ function AdminAnalytics() {
           <StatCard
             icon={IndianRupee}
             label="Monthly Revenue"
-            value={formatINR(revenue)}
+            value={formatINR(overview.activeRevenue)}
             accent="success"
           />
         </div>

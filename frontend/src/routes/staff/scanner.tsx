@@ -83,6 +83,7 @@ function ScannerPage() {
     queryKey: ["scanner-logs", authUser?.id],
     queryFn: () => scanApi.logs({ date: todayISO(), limit: 12 }),
     refetchInterval: 5_000,
+    refetchIntervalInBackground: false,
   });
 
   const [isOnline, setIsOnline] = useState(navigator.onLine);

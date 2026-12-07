@@ -34,7 +34,6 @@ import React, { useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
-import { exportDuesPdf } from "@/lib/messmate/exportDuesPdf";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/finance")({
@@ -52,7 +51,10 @@ function FinancePage() {
   const handleExportDuesPDF = async () => {
     setExportingPdf(true);
     try {
-      const res = await membersApi.list({ limit: 10000 });
+      const [{ exportDuesPdf }, res] = await Promise.all([
+        import("@/lib/messmate/exportDuesPdf"),
+        membersApi.list({ limit: 10000 }),
+      ]);
       exportDuesPdf(res.items || []);
       toast.success("Expired & Dues PDF downloaded successfully!");
     } catch (err: any) {

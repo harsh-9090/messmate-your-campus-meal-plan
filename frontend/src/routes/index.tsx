@@ -255,7 +255,8 @@ function LandingPage() {
                   className="relative aspect-square overflow-hidden rounded-[2.5rem] border-8 border-background shadow-2xl shadow-primary/30 transition-shadow duration-300"
                 >
                   <img
-                    src="/images/hero_thali.png"
+                    src="/images/hero_thali.webp"
+                    decoding="async"
                     alt="Delicious Indian Thali"
                     className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
                   />
@@ -322,7 +323,9 @@ function LandingPage() {
                       className="overflow-hidden rounded-[2rem] shadow-xl border-4 border-background"
                     >
                       <img
-                        src="/images/moms_special_thali.png"
+                        src="/images/moms_special_thali.webp"
+                        loading="lazy"
+                        decoding="async"
                         className="aspect-[4/5] w-full object-cover"
                         alt="Delicious Thali"
                       />
@@ -332,7 +335,9 @@ function LandingPage() {
                       className="overflow-hidden rounded-[2rem] shadow-lg border-4 border-background"
                     >
                       <img
-                        src="/images/mess_kitchen.png"
+                        src="/images/mess_kitchen.webp"
+                        loading="lazy"
+                        decoding="async"
                         className="aspect-square w-full object-cover"
                         alt="Our Kitchen"
                       />
@@ -344,7 +349,9 @@ function LandingPage() {
                       className="overflow-hidden rounded-[2rem] shadow-xl border-4 border-background"
                     >
                       <img
-                        src="/images/moms_fresh_cooking.png"
+                        src="/images/moms_fresh_cooking.webp"
+                        loading="lazy"
+                        decoding="async"
                         className="aspect-[3/4] w-full object-cover"
                         alt="Fresh Cooking"
                       />

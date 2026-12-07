@@ -356,6 +356,16 @@ export const usageApi = {
 };
 
 export const reportsApi = {
+  overview: () =>
+    request<{
+      totalMembers: number;
+      activePaid: number;
+      expired: number;
+      unpaidCount: number;
+      activeRevenue: number;
+      unpaidDues: number;
+      byPlan: { planId: string; planLabel: string; count: number }[];
+    }>("/reports/overview"),
   getDailyStats: () =>
     request<{
       new_members: number;

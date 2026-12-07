@@ -45,15 +45,18 @@ function ScanLogsPage() {
     queryKey: ["logs", "recent", dateMode, dateParam],
     queryFn: () => scanApi.logs({ date: dateParam, limit: 500 }),
     refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
   });
   const todayQ = useQuery({
     queryKey: ["logs", "today"],
     queryFn: () => scanApi.logs({ date: todayISO(), limit: 500 }),
-    refetchInterval: 10_000,
+    enabled: dateMode !== "today",
+    refetchInterval: dateMode !== "today" ? 10_000 : false,
+    refetchIntervalInBackground: false,
   });
 
   const logs = allQ.data ?? [];
-  const todayLogs = todayQ.data ?? [];
+  const todayLogs = dateMode === "today" ? logs : (todayQ.data ?? []);
 
   const filtered = useMemo(
     () =>

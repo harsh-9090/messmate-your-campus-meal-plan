@@ -495,6 +495,7 @@ function MemberPortal() {
     queryFn: () => scanApi.logs({ limit: 14 }),
     enabled: !!authUser,
     refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
   });
   const menusQ = useQuery({
     queryKey: ["menus", "day", todayStr],

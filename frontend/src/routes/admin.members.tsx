@@ -26,7 +26,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { Search, Plus, RefreshCw, Trash2, Edit3, Loader2, Download, CreditCard, Gift, FileText, UserX, UserCheck, AlertTriangle } from "lucide-react";
-import { exportDuesPdf } from "@/lib/messmate/exportDuesPdf";
 import { PlanBadge, PlanIcons } from "@/components/messmate/PlanBadge";
 import {
   todayISO,
@@ -219,7 +218,10 @@ function MembersPage() {
   const handleExportDuesPDF = async () => {
     setExportingPdf(true);
     try {
-      const res = await membersApi.list({ limit: 10000 });
+      const [{ exportDuesPdf }, res] = await Promise.all([
+        import("@/lib/messmate/exportDuesPdf"),
+        membersApi.list({ limit: 10000 }),
+      ]);
       exportDuesPdf(res.items || []);
       toast.success("Expired & Dues PDF downloaded successfully!");
     } catch (err: any) {

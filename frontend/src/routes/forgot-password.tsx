@@ -74,7 +74,8 @@ function ForgotPasswordPage() {
       <div className="relative hidden flex-col justify-between bg-sidebar p-10 text-sidebar-foreground lg:flex overflow-hidden">
         <div className="absolute inset-0 z-0">
           <img
-            src="/images/moms_fresh_cooking.png"
+            src="/images/moms_fresh_cooking.webp"
+            decoding="async"
             className="h-full w-full object-cover opacity-80 scale-105"
             alt="Mom's Fresh Cooking"
           />

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { configApi, membersApi } from "@/lib/messmate/api";
+import { configApi, reportsApi } from "@/lib/messmate/api";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,9 +51,9 @@ function PlanConfigPage() {
   const qc = useQueryClient();
   const plansQ = useQuery({ queryKey: ["plans"], queryFn: () => configApi.listPlans() });
   const windowsQ = useQuery({ queryKey: ["windows"], queryFn: () => configApi.listWindows() });
-  const membersQ = useQuery({
-    queryKey: ["members", "all"],
-    queryFn: () => membersApi.list({ limit: 10000 }),
+  const overviewQ = useQuery({
+    queryKey: ["reports", "overview"],
+    queryFn: () => reportsApi.overview(),
   });
 
   const [adding, setAdding] = useState(false);
@@ -62,7 +62,7 @@ function PlanConfigPage() {
 
   const plans = plansQ.data ?? [];
   const windows = windowsQ.data ?? [];
-  const members = membersQ.data?.items ?? [];
+  const byPlan = overviewQ.data?.byPlan ?? [];
 
   const updateWindowM = useMutation({
     mutationFn: ({
@@ -122,7 +122,7 @@ function PlanConfigPage() {
         <h3 className="mb-4 font-display text-lg font-bold">Subscription Plans</h3>
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">
           {plans.map((p) => {
-            const count = members.filter((m) => !m.isLeft && m.subscription.planId === p.planId).length;
+            const count = byPlan.find((b) => b.planId === p.planId)?.count ?? 0;
             return (
               <div
                 key={p.planId}

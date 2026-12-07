@@ -16,8 +16,65 @@ const getISTDate = () => {
 const router = Router();
 router.use(verifyToken, requireRole("admin"));
 
+router.get("/overview", async (_req, res, next) => {
+  try {
+    const todayStr = getISTDateStr();
+    const cacheKey = `messmate:report:overview:${todayStr}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
+    const [summaryRes, byPlanRes] = await Promise.all([
+      query(
+        `SELECT
+           COUNT(*) FILTER (WHERE is_left IS FALSE OR is_left IS NULL)::int AS total_members,
+           COUNT(*) FILTER (WHERE (is_left IS FALSE OR is_left IS NULL) AND sub_is_paid = TRUE AND sub_end_date >= $1::date)::int AS active_paid,
+           COUNT(*) FILTER (WHERE (is_left IS FALSE OR is_left IS NULL) AND sub_end_date < $1::date)::int AS expired,
+           COUNT(*) FILTER (WHERE (is_left IS FALSE OR is_left IS NULL) AND sub_is_paid = FALSE)::int AS unpaid_count,
+           COALESCE(SUM(CASE WHEN (is_left IS FALSE OR is_left IS NULL) AND sub_is_paid = TRUE AND sub_end_date >= $1::date THEN sub_price_per_month ELSE 0 END), 0)::int AS active_revenue,
+           COALESCE(SUM(CASE WHEN (is_left IS FALSE OR is_left IS NULL) AND sub_is_paid = FALSE THEN sub_price_per_month ELSE 0 END), 0)::int AS unpaid_dues
+         FROM members
+         WHERE role = 'member'`,
+        [todayStr]
+      ),
+      query(
+        `SELECT
+           COALESCE(sub_plan_id, 'custom') AS plan_id,
+           COALESCE(sub_plan_label, 'Custom') AS plan_label,
+           COUNT(*)::int AS count
+         FROM members
+         WHERE role = 'member' AND (is_left IS FALSE OR is_left IS NULL)
+         GROUP BY COALESCE(sub_plan_id, 'custom'), COALESCE(sub_plan_label, 'Custom')
+         ORDER BY count DESC`
+      ),
+    ]);
+
+    const s = summaryRes.rows[0];
+    const result = {
+      totalMembers: s.total_members,
+      activePaid: s.active_paid,
+      expired: s.expired,
+      unpaidCount: s.unpaid_count,
+      activeRevenue: s.active_revenue,
+      unpaidDues: s.unpaid_dues,
+      byPlan: byPlanRes.rows.map((r) => ({
+        planId: r.plan_id,
+        planLabel: r.plan_label,
+        count: r.count,
+      })),
+    };
+
+    await setCache(cacheKey, result, 60); // 1 min
+    res.json(result);
+  } catch (e) { next(e); }
+});
+
 router.get("/stats", async (_req, res, next) => {
   try {
+    const todayStr = getISTDateStr();
+    const cacheKey = `messmate:report:stats:${todayStr}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
     const { rows } = await query(`
       WITH ist_today AS (
         SELECT CURRENT_DATE as today
@@ -44,6 +101,7 @@ router.get("/stats", async (_req, res, next) => {
     data.renewed_list = data.renewed_list.map(r => stripPassword(rowToMember(r)));
     data.expired_list = data.expired_list.map(r => stripPassword(rowToMember(r)));
     
+    await setCache(cacheKey, data, 30); // 30s
     res.json(data);
   } catch (e) { next(e); }
 });
@@ -335,6 +393,10 @@ router.get("/export", async (req, res, next) => {
 router.get("/finance", requireRole("admin"), async (req, res, next) => {
   try {
     const { period = "all", date = "" } = req.query; // period: day, month, year, all
+    const cacheKey = `messmate:report:finance:${period}:${date || "all"}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
     let where = "";
     const params = [];
 
@@ -349,103 +411,107 @@ router.get("/finance", requireRole("admin"), async (req, res, next) => {
       where = `WHERE TO_CHAR(created_at, 'YYYY') LIKE $${params.length}`;
     }
 
-    const { rows: summary } = await query(`
-      WITH unified_payments AS (
-        SELECT amount, type, created_at FROM payments
-        UNION ALL
-        SELECT price as amount, 'guest_pass' as type, updated_at as created_at FROM guest_passes WHERE status IN ('active', 'used', 'expired')
-      )
-      SELECT 
-        COALESCE(SUM(amount)::int, 0) as total_revenue,
-        (SELECT COALESCE(SUM(sub_price_per_month - sub_amount_paid)::int, 0) FROM members WHERE role = 'member' AND sub_price_per_month > sub_amount_paid) +
-        (SELECT COALESCE(SUM(price), 0)::int FROM guest_passes WHERE status = 'pending_approval') as total_dues,
-        COUNT(*)::int as tx_count,
-        SUM(CASE WHEN type = 'renewal' THEN 1 ELSE 0 END)::int as total_renewals
-      FROM unified_payments
-      ${where}
-    `, params);
-
-    const { rows: monthly } = await query(`
-      WITH unified_payments AS (
-        SELECT amount, created_at FROM payments
-        UNION ALL
-        SELECT price as amount, updated_at as created_at FROM guest_passes WHERE status IN ('active', 'used', 'expired')
-      )
-      SELECT 
-        TO_CHAR(date_trunc('month', created_at), 'Mon YYYY') as month,
-        SUM(amount)::int as revenue
-      FROM unified_payments
-      ${where}
-      GROUP BY 1
-      ORDER BY MIN(created_at) DESC
-      LIMIT 12
-    `, params);
-
     // Grouping dimension for the trend chart depending on period
     let trendGroupBy = "TO_CHAR(date_trunc('day', created_at), 'YYYY-MM-DD')";
-    let trendLabel = "day";
     if (period === "all" || period === "year") {
       trendGroupBy = "TO_CHAR(date_trunc('month', created_at), 'Mon YYYY')";
-      trendLabel = "month";
     }
 
-    const { rows: renewalsTrend } = await query(`
-      SELECT 
-        ${trendGroupBy} as period_label,
-        COUNT(*)::int as renewals_count,
-        SUM(amount)::int as renewals_revenue
-      FROM payments
-      WHERE type = 'renewal' ${where ? 'AND ' + where.substring(6) : ''}
-      GROUP BY 1
-      ORDER BY MIN(created_at) DESC
-      LIMIT 30
-    `, params);
-
-    const { rows: methods } = await query(`
-      WITH unified_methods AS (
-        SELECT method, amount, created_at FROM payments
-        UNION ALL
-        SELECT 'Cash' as method, price as amount, updated_at as created_at FROM guest_passes WHERE status IN ('active', 'used', 'expired')
-      )
-      SELECT method as name, SUM(amount)::int as value
-      FROM unified_methods
-      ${where}
-      GROUP BY 1
-      ORDER BY value DESC
-    `, params);
-
-    const { rows: plans } = await query(`
-      WITH unified_plans AS (
+    const [
+      { rows: summary },
+      { rows: monthly },
+      { rows: renewalsTrend },
+      { rows: methods },
+      { rows: plans },
+    ] = await Promise.all([
+      query(`
+        WITH unified_payments AS (
+          SELECT amount, type, created_at FROM payments
+          UNION ALL
+          SELECT price as amount, 'guest_pass' as type, updated_at as created_at FROM guest_passes WHERE status IN ('active', 'used', 'expired')
+        )
         SELECT 
-          COALESCE(p.label, 'Custom') as name, 
-          pay.amount,
-          pay.created_at,
-          (SELECT COUNT(*)::int FROM members m WHERE (m.sub_plan_id = pay.plan_id OR (m.sub_plan_id IS NULL AND pay.plan_id IS NULL)) AND m.is_active = TRUE) as members
-        FROM payments pay
-        LEFT JOIN plans p ON pay.plan_id = p.plan_id
-        UNION ALL
+          COALESCE(SUM(amount)::int, 0) as total_revenue,
+          (SELECT COALESCE(SUM(sub_price_per_month - sub_amount_paid)::int, 0) FROM members WHERE role = 'member' AND sub_price_per_month > sub_amount_paid) +
+          (SELECT COALESCE(SUM(price), 0)::int FROM guest_passes WHERE status = 'pending_approval') as total_dues,
+          COUNT(*)::int as tx_count,
+          SUM(CASE WHEN type = 'renewal' THEN 1 ELSE 0 END)::int as total_renewals
+        FROM unified_payments
+        ${where}
+      `, params),
+      query(`
+        WITH unified_payments AS (
+          SELECT amount, created_at FROM payments
+          UNION ALL
+          SELECT price as amount, updated_at as created_at FROM guest_passes WHERE status IN ('active', 'used', 'expired')
+        )
         SELECT 
-          'Guest Pass' as name, 
-          price as amount, 
-          updated_at as created_at,
-          (SELECT COUNT(*)::int FROM guest_passes WHERE status IN ('active', 'used', 'expired')) as members
-        FROM guest_passes 
-        WHERE status IN ('active', 'used', 'expired')
-      )
-      SELECT name, SUM(amount)::int as value, MAX(members)::int as members
-      FROM unified_plans
-      ${where}
-      GROUP BY 1
-      ORDER BY value DESC
-    `, params);
+          TO_CHAR(date_trunc('month', created_at), 'Mon YYYY') as month,
+          SUM(amount)::int as revenue
+        FROM unified_payments
+        ${where}
+        GROUP BY 1
+        ORDER BY MIN(created_at) DESC
+        LIMIT 12
+      `, params),
+      query(`
+        SELECT 
+          ${trendGroupBy} as period_label,
+          COUNT(*)::int as renewals_count,
+          SUM(amount)::int as renewals_revenue
+        FROM payments
+        WHERE type = 'renewal' ${where ? 'AND ' + where.substring(6) : ''}
+        GROUP BY 1
+        ORDER BY MIN(created_at) DESC
+        LIMIT 30
+      `, params),
+      query(`
+        WITH unified_methods AS (
+          SELECT method, amount, created_at FROM payments
+          UNION ALL
+          SELECT 'Cash' as method, price as amount, updated_at as created_at FROM guest_passes WHERE status IN ('active', 'used', 'expired')
+        )
+        SELECT method as name, SUM(amount)::int as value
+        FROM unified_methods
+        ${where}
+        GROUP BY 1
+        ORDER BY value DESC
+      `, params),
+      query(`
+        WITH unified_plans AS (
+          SELECT 
+            COALESCE(p.label, 'Custom') as name, 
+            pay.amount,
+            pay.created_at,
+            (SELECT COUNT(*)::int FROM members m WHERE (m.sub_plan_id = pay.plan_id OR (m.sub_plan_id IS NULL AND pay.plan_id IS NULL)) AND m.is_active = TRUE) as members
+          FROM payments pay
+          LEFT JOIN plans p ON pay.plan_id = p.plan_id
+          UNION ALL
+          SELECT 
+            'Guest Pass' as name, 
+            price as amount, 
+            updated_at as created_at,
+            (SELECT COUNT(*)::int FROM guest_passes WHERE status IN ('active', 'used', 'expired')) as members
+          FROM guest_passes 
+          WHERE status IN ('active', 'used', 'expired')
+        )
+        SELECT name, SUM(amount)::int as value, MAX(members)::int as members
+        FROM unified_plans
+        ${where}
+        GROUP BY 1
+        ORDER BY value DESC
+      `, params),
+    ]);
 
-    res.json({
+    const result = {
       summary: summary[0],
       monthly: monthly.reverse(),
       methods,
       plans,
       renewals_trend: renewalsTrend.reverse(),
-    });
+    };
+    await setCache(cacheKey, result, 120); // 2 min
+    res.json(result);
   } catch (e) { next(e); }
 });
 

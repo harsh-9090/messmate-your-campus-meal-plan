@@ -86,7 +86,8 @@ function LoginPage() {
         {/* Background Image Overlay */}
         <div className="absolute inset-0 z-0">
           <img
-            src="/images/moms_special_thali.png"
+            src="/images/moms_special_thali.webp"
+            decoding="async"
             className="h-full w-full object-cover opacity-80 scale-105"
             alt="Mom's Special Thali"
           />

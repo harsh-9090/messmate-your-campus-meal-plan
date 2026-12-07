@@ -50,15 +50,16 @@ function AdminDashboard() {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const qc = useQueryClient();
-  const membersQ = useQuery({
-    queryKey: ["members", "all"],
-    queryFn: () => membersApi.list({ limit: 10000 }),
+  const overviewQ = useQuery({
+    queryKey: ["reports", "overview"],
+    queryFn: () => reportsApi.overview(),
   });
   const windowsQ = useQuery({ queryKey: ["windows"], queryFn: () => configApi.listWindows() });
   const summaryQ = useQuery({
     queryKey: ["usage", "summary"],
     queryFn: () => usageApi.summaryToday(),
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
   const expiringQ = useQuery({
     queryKey: ["reports", "expiring", 3],
@@ -68,11 +69,13 @@ function AdminDashboard() {
     queryKey: ["reports", "daily-stats"],
     queryFn: () => reportsApi.getDailyStats(),
     refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
   const pendingCountQ = useQuery({
     queryKey: ["admin-pending-renewals-count"],
     queryFn: () => renewalsApi.getPendingCount(),
     refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
 
 
@@ -101,7 +104,6 @@ function AdminDashboard() {
   const [viewingMember, setViewingMember] = useState<Member | null>(null);
   const [renewingMember, setRenewingMember] = useState<Member | null>(null);
 
-  const members = membersQ.data?.items ?? [];
   const windows = windowsQ.data ?? [];
   const summary = summaryQ.data ?? { Breakfast: 0, Lunch: 0, Dinner: 0, total: 0 };
   const stats = statsQ.data ?? {
@@ -119,7 +121,7 @@ function AdminDashboard() {
   const pendingCount = pendingCountQ.data?.count || 0;
   const today = todayISO();
 
-  if (membersQ.isLoading) {
+  if (overviewQ.isLoading) {
     return <GhostLoader size="fullscreen" />;
   }
 
@@ -134,9 +136,9 @@ function AdminDashboard() {
           <Link to="/admin/members">
             <Users className="h-4 w-4" />
             <span>All Members</span>
-            {membersQ.data?.total ? (
+            {overviewQ.data?.totalMembers ? (
               <span className="ml-0.5 rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs">
-                {membersQ.data.total}
+                {overviewQ.data.totalMembers}
               </span>
             ) : null}
           </Link>

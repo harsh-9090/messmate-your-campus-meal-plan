@@ -237,48 +237,57 @@ router.get("/headcount", requireRole("staff", "admin"), async (req, res, next) =
       curDate.setDate(curDate.getDate() + 1);
     }
 
-    const report = [];
+    const startStr = toISTDateStr(start);
+    const endStr = toISTDateStr(end);
 
-    for (const d of dateList) {
-      const dayData = {
-        date: d,
-        meals: {
-          Breakfast: { activeSubscribers: 0, skips: 0, expectedPortions: 0 },
-          Lunch: { activeSubscribers: 0, skips: 0, expectedPortions: 0 },
-          Dinner: { activeSubscribers: 0, skips: 0, expectedPortions: 0 }
-        }
-      };
+    // 1. Batched active subscribers per date and meal via generate_series
+    const { rows: subRows } = await query(
+      `SELECT d::date AS date, m_meal AS meal, COUNT(*)::int AS count
+       FROM generate_series($1::date, $2::date, '1 day'::interval) AS d
+       CROSS JOIN UNNEST(ARRAY['Breakfast', 'Lunch', 'Dinner']) AS m_meal
+       LEFT JOIN members mem
+         ON mem.role = 'member'
+        AND mem.is_active = TRUE
+        AND m_meal = ANY(mem.sub_meals)
+        AND mem.sub_start_date <= d::date
+        AND mem.sub_end_date >= d::date
+       GROUP BY d::date, m_meal
+       ORDER BY d::date ASC`,
+      [startStr, endStr]
+    );
 
+    // 2. Batched skips per date and meal
+    const { rows: skipRows } = await query(
+      `SELECT skip_date AS date, meal, COUNT(*)::int AS count
+       FROM meal_skips
+       WHERE skip_date BETWEEN $1::date AND $2::date
+       GROUP BY skip_date, meal`,
+      [startStr, endStr]
+    );
+
+    const subMap = new Map();
+    for (const r of subRows) {
+      subMap.set(`${toISTDateStr(r.date)}:${r.meal}`, r.count || 0);
+    }
+
+    const skipMap = new Map();
+    for (const r of skipRows) {
+      skipMap.set(`${toISTDateStr(r.date)}:${r.meal}`, r.count || 0);
+    }
+
+    const report = dateList.map((d) => {
+      const meals = {};
       for (const meal of ["Breakfast", "Lunch", "Dinner"]) {
-        // Count active subscribers for this meal on this date
-        const subCountRes = await query(
-          `SELECT COUNT(*)::integer AS count
-           FROM members
-           WHERE role = 'member' AND is_active = TRUE
-             AND $1 = ANY(sub_meals)
-             AND sub_start_date <= $2 AND sub_end_date >= $2`,
-          [meal, d]
-        );
-        const activeSubscribers = subCountRes.rows[0]?.count || 0;
-
-        // Count skips for this meal on this date
-        const skipCountRes = await query(
-          `SELECT COUNT(*)::integer AS count
-           FROM meal_skips
-           WHERE skip_date = $1 AND meal = $2`,
-          [d, meal]
-        );
-        const skips = skipCountRes.rows[0]?.count || 0;
-
-        dayData.meals[meal] = {
+        const activeSubscribers = subMap.get(`${d}:${meal}`) || 0;
+        const skips = skipMap.get(`${d}:${meal}`) || 0;
+        meals[meal] = {
           activeSubscribers,
           skips,
-          expectedPortions: Math.max(0, activeSubscribers - skips)
+          expectedPortions: Math.max(0, activeSubscribers - skips),
         };
       }
-
-      report.push(dayData);
-    }
+      return { date: d, meals };
+    });
 
     res.json(report);
   } catch (e) {

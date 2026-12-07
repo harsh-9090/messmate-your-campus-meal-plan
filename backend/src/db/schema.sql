@@ -346,3 +346,8 @@ ALTER TABLE members ADD COLUMN IF NOT EXISTS is_left BOOLEAN NOT NULL DEFAULT FA
 ALTER TABLE members ADD COLUMN IF NOT EXISTS left_at TIMESTAMPTZ;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS left_reason TEXT;
 
+-- Trigram indexes for fast ILIKE '%search%' on members
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX IF NOT EXISTS members_name_trgm_idx ON members USING GIN (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS members_id_trgm_idx ON members USING GIN (member_id gin_trgm_ops);
+

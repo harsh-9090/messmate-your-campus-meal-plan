@@ -2,7 +2,8 @@ import { Router } from "express";
 import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { sendPushToAllMembers } from "../services/pushNotificationService.js";
-import { toISTDateStr } from "../services/qrService.js";
+import { toISTDateStr, getISTDateStr } from "../services/qrService.js";
+import { delCache } from "../db/redis.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -112,6 +113,11 @@ router.post("/", requireRole("admin"), async (req, res, next) => {
 
     const r = rows[0];
 
+    await delCache([
+      `messmate:holidays:${getISTDateStr()}`,
+      ...(r.holiday_date ? [`messmate:holidays:${formatSqlDate(r.holiday_date)}`] : []),
+    ]);
+
     // Trigger push notification if notice is active and is a general/holiday notice
     if (isActive) {
       sendPushToAllMembers({
@@ -196,6 +202,11 @@ router.put("/:id", requireRole("admin"), async (req, res, next) => {
     );
 
     const r = rows[0];
+
+    await delCache([
+      `messmate:holidays:${getISTDateStr()}`,
+      ...(r.holiday_date ? [`messmate:holidays:${formatSqlDate(r.holiday_date)}`] : []),
+    ]);
     res.json({
       id: r.id,
       title: r.title,
@@ -218,8 +229,13 @@ router.put("/:id", requireRole("admin"), async (req, res, next) => {
 router.delete("/:id", requireRole("admin"), async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { rowCount } = await query(`DELETE FROM dashboard_notifications WHERE id = $1`, [id]);
+    const { rows: deletedRows, rowCount } = await query(`DELETE FROM dashboard_notifications WHERE id = $1 RETURNING holiday_date`, [id]);
     if (rowCount === 0) return res.status(404).json({ error: "Notification not found" });
+    const hDate = deletedRows[0]?.holiday_date;
+    await delCache([
+      `messmate:holidays:${getISTDateStr()}`,
+      ...(hDate ? [`messmate:holidays:${formatSqlDate(hDate)}`] : []),
+    ]);
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

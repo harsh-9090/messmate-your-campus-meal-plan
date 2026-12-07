@@ -12,6 +12,27 @@ import { getCache, setCache, delCache } from "../db/redis.js";
 const router = Router();
 router.use(verifyToken);
 
+async function getBlockedHolidayReason(todayStr, meal) {
+  const cacheKey = `messmate:holidays:${todayStr}`;
+  let holidays = await getCache(cacheKey);
+  if (!holidays) {
+    const { rows } = await query(
+      `SELECT content, block_breakfast, block_lunch, block_dinner
+       FROM dashboard_notifications
+       WHERE type = 'holiday' AND holiday_date = $1 AND is_active = TRUE`,
+      [todayStr]
+    );
+    holidays = rows;
+    await setCache(cacheKey, holidays, 600); // 10 min
+  }
+  const match = holidays.find((h) =>
+    (meal === "Breakfast" && h.block_breakfast) ||
+    (meal === "Lunch" && h.block_lunch) ||
+    (meal === "Dinner" && h.block_dinner)
+  );
+  return match ? match.content : null;
+}
+
 // GET /scan/lookup - staff/admin only
 router.get("/lookup", requireRole("staff", "admin"), async (req, res, next) => {
   try {
@@ -44,19 +65,9 @@ router.post("/manual", requireRole("staff", "admin"),
 
       // Check if today is a scheduled active holiday and blocks this specific meal
       const todayStr = getISTDateStr();
-      const holidayRes = await query(
-        `SELECT content FROM dashboard_notifications 
-         WHERE type = 'holiday' AND holiday_date = $1 AND is_active = TRUE
-           AND (
-             ($2 = 'Breakfast' AND block_breakfast = TRUE) OR
-             ($2 = 'Lunch' AND block_lunch = TRUE) OR
-             ($2 = 'Dinner' AND block_dinner = TRUE)
-           )
-         LIMIT 1`,
-        [todayStr, meal]
-      );
-      if (holidayRes.rows.length > 0) {
-        const reason = `Mess is closed today for ${meal}: ${holidayRes.rows[0].content}`;
+      const holidayContent = await getBlockedHolidayReason(todayStr, meal);
+      if (holidayContent !== null) {
+        const reason = `Mess is closed today for ${meal}: ${holidayContent}`;
         await query(
           `INSERT INTO scan_logs (member_id, member_name, meal, date, ts, status, denial_code, denial_reason, scanned_by)
            VALUES ($1, $2, $3, $4, NOW(), 'denied', 'MESS_CLOSED', $5, $6)`,
@@ -103,19 +114,9 @@ router.post("/validate",
 
       // Check if today is a scheduled active holiday and blocks this specific meal
       const todayStr = getISTDateStr();
-      const holidayRes = await query(
-        `SELECT content FROM dashboard_notifications 
-         WHERE type = 'holiday' AND holiday_date = $1 AND is_active = TRUE
-           AND (
-             ($2 = 'Breakfast' AND block_breakfast = TRUE) OR
-             ($2 = 'Lunch' AND block_lunch = TRUE) OR
-             ($2 = 'Dinner' AND block_dinner = TRUE)
-           )
-         LIMIT 1`,
-        [todayStr, meal]
-      );
-      if (holidayRes.rows.length > 0) {
-        const reason = `Mess is closed today for ${meal}: ${holidayRes.rows[0].content}`;
+      const holidayContent = await getBlockedHolidayReason(todayStr, meal);
+      if (holidayContent !== null) {
+        const reason = `Mess is closed today for ${meal}: ${holidayContent}`;
         let memberId = null;
         let memberName = null;
         try {
