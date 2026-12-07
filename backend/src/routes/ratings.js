@@ -3,7 +3,7 @@ import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { format, subDays } from "date-fns";
 import { sendPushToAdminsAndStaff } from "../services/pushNotificationService.js";
-import { getISTDate } from "../services/qrService.js";
+import { getISTDate, toISTDateStr } from "../services/qrService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -38,22 +38,17 @@ router.get("/status", async (req, res, next) => {
       [yesterdayStr, todayStr]
     );
 
-    const ratedKeys = new Set(ratingRows.map(r => {
-      const dObj = r.date instanceof Date ? r.date : new Date(r.date);
-      return `${fmtDate(dObj)}:${r.meal}`;
-    }));
+    const ratedKeys = new Set(ratingRows.map(r => `${toISTDateStr(r.date)}:${r.meal}`));
 
     const menusMap = {};
     menuRows.forEach(r => {
-      const dObj = r.date instanceof Date ? r.date : new Date(r.date);
-      menusMap[`${fmtDate(dObj)}:${r.meal}`] = r.items;
+      menusMap[`${toISTDateStr(r.date)}:${r.meal}`] = r.items;
     });
 
     const unrated = [];
 
     usageRows.forEach(row => {
-      const dObj = row.date instanceof Date ? row.date : new Date(row.date);
-      const dStr = fmtDate(dObj);
+      const dStr = toISTDateStr(row.date);
 
       const meals = [
         { name: "Breakfast", eaten: row.used_breakfast },
@@ -172,26 +167,17 @@ router.get("/analytics", requireRole("admin", "staff"), async (req, res, next) =
         total_ratings: d.total_ratings,
         breakdown: { 1: d.r1, 2: d.r2, 3: d.r3, 4: d.r4, 5: d.r5 }
       })),
-      comments: commentRows.map(c => {
-        let dStr = c.date;
-        if (dStr instanceof Date) {
-          const y = dStr.getFullYear();
-          const m = String(dStr.getMonth() + 1).padStart(2, '0');
-          const d = String(dStr.getDate()).padStart(2, '0');
-          dStr = `${y}-${m}-${d}`;
-        }
-        return {
-          id: c.id,
-          date: dStr,
-          meal: c.meal,
-          dish_name: c.dish_name,
-          rating: c.rating,
-          comments: c.comments,
-          is_anonymous: c.is_anonymous,
-          memberName: c.member_name || "Anonymous",
-          createdAt: c.created_at
-        };
-      })
+      comments: commentRows.map(c => ({
+        id: c.id,
+        date: toISTDateStr(c.date),
+        meal: c.meal,
+        dish_name: c.dish_name,
+        rating: c.rating,
+        comments: c.comments,
+        is_anonymous: c.is_anonymous,
+        memberName: c.member_name || "Anonymous",
+        createdAt: c.created_at
+      }))
     });
   } catch (e) { next(e); }
 });

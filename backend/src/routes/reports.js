@@ -1,10 +1,11 @@
 import { Router } from "express";
-import { format, addDays, differenceInDays } from "date-fns";
+import { format, addDays, differenceInCalendarDays, parseISO } from "date-fns";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { query } from "../db/index.js";
 import { toCsv } from "../services/reportService.js";
 import { getCache, setCache } from "../db/redis.js";
 import { notifyExpiringSoon } from "../services/notificationService.js";
+import { toISTDateStr, getISTDateStr } from "../services/qrService.js";
 
 const getISTDate = () => {
   const now = new Date();
@@ -114,7 +115,7 @@ router.get("/daily-trend", async (req, res, next) => {
     );
 
     const byDateMap = new Map(rows.map((u) => [
-      format(u.date, "yyyy-MM-dd"), 
+      toISTDateStr(u.date), 
       { Breakfast: u.b, Lunch: u.l, Dinner: u.d }
     ]));
 
@@ -148,7 +149,7 @@ router.get("/weekly", async (_req, res, next) => {
          FROM meal_usage WHERE date = ANY($1::date[]) GROUP BY date`,
       [days]
     );
-    const byDateMap = new Map(usage.map((u) => [format(u.date, "yyyy-MM-dd"), u.meals]));
+    const byDateMap = new Map(usage.map((u) => [toISTDateStr(u.date), u.meals]));
     const byDate = days.map((d) => ({ date: d, meals: byDateMap.get(d) || 0 }));
     const { rows: subRev } = await query(
       `SELECT COALESCE(SUM(sub_price_per_month),0)::int AS r
@@ -258,11 +259,12 @@ router.post("/expiring/remind-bulk", async (req, res, next) => {
     );
 
     let notifiedCount = 0;
-    const today = getISTDate();
+    const todayStr = getISTDateStr();
 
     for (const row of rows) {
       if (row.sub_end_date && row.email) {
-        const daysLeft = differenceInDays(new Date(row.sub_end_date), today);
+        const endStr = toISTDateStr(row.sub_end_date);
+        const daysLeft = endStr ? differenceInCalendarDays(parseISO(endStr), parseISO(todayStr)) : 0;
         await notifyExpiringSoon(
           { memberId: row.member_id, name: row.name, email: row.email },
           daysLeft
@@ -311,7 +313,7 @@ router.get("/export", async (req, res, next) => {
         [date]
       );
       rowsOut = rows.map((l) => ({
-        date: format(l.date, "yyyy-MM-dd"),
+        date: toISTDateStr(l.date),
         time: l.ts,
         memberId: l.member_id,
         memberName: l.member_name,

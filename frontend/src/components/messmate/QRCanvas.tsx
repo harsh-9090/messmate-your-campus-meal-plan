@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { qrApi } from "@/lib/messmate/api";
 import { useAuth } from "@/lib/messmate/auth";
+import { todayISO } from "@/lib/messmate/dateHelpers";
 import { Loader2, ShieldCheck } from "lucide-react";
 
 interface Props {
@@ -29,7 +30,7 @@ const getCachedQRTokens = (userId: string) => {
     const cached = localStorage.getItem(`messmate:today:qr_tokens:${userId}`);
     if (!cached) return null;
     const { date, data } = JSON.parse(cached);
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = todayISO();
     if (date === todayStr) {
       return data;
     }
@@ -43,6 +44,7 @@ export function QRCanvas({ meals = ["Breakfast", "Lunch", "Dinner"], size = 200 
   const authUser = useAuth((s) => s.user);
   const userId = authUser?.id || "";
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const qc = useQueryClient();
 
   // Dynamically auto-select current active meal type
   const [selectedMeal, setSelectedMeal] = useState(() => getAutoSelectedMeal(meals));
@@ -64,7 +66,7 @@ export function QRCanvas({ meals = ["Breakfast", "Lunch", "Dinner"], size = 200 
     queryFn: async () => {
       try {
         const res = await qrApi.token();
-        const todayStr = new Date().toISOString().split("T")[0];
+        const todayStr = todayISO();
         if (userId) {
           localStorage.setItem(`messmate:today:qr_tokens:${userId}`, JSON.stringify({
             date: todayStr,
@@ -92,6 +94,19 @@ export function QRCanvas({ meals = ["Breakfast", "Lunch", "Dinner"], size = 200 
   });
 
   const selectedToken = data?.tokens?.[selectedMeal];
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      const todayStr = todayISO();
+      if (data?.date && data.date !== todayStr) {
+        setSelectedMeal(getAutoSelectedMeal(meals));
+        qc.invalidateQueries({ queryKey: ["qr-token-daily", userId] });
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [data?.date, meals, qc, userId]);
 
   useEffect(() => {
     if (!selectedToken || !canvasRef.current) return;

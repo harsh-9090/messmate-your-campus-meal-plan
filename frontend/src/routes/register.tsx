@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { motion, AnimatePresence } from "framer-motion";
 import { ThemeToggle } from "@/components/messmate/ThemeToggle";
+import { todayISO } from "@/lib/messmate/dateHelpers";
 import { ImageUploadDialog } from "@/components/messmate/ImageUploadDialog";
 import { Camera } from "lucide-react";
 
@@ -466,7 +467,7 @@ function RegisterPage() {
                       id="startDate"
                       type="date"
                       required
-                      min={new Date().toISOString().split("T")[0]}
+                      min={todayISO()}
                       className="h-14 px-4 bg-muted/40 border-border/50 focus:bg-background focus:ring-2 focus:ring-primary/20 rounded-2xl transition-all text-base cursor-pointer"
                       value={formData.startDate}
                       onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}

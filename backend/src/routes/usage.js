@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { query } from "../db/index.js";
 import { getCache, setCache } from "../db/redis.js";
-import { getISTDateStr } from "../services/qrService.js";
+import { getISTDateStr, toISTDateStr } from "../services/qrService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -13,7 +13,7 @@ router.get("/today", requireRole("admin"), async (_req, res, next) => {
     const date = getISTDateStr();
     const { rows } = await query(`SELECT * FROM meal_usage WHERE date = $1`, [date]);
     res.json(rows.map((r) => ({
-      memberId: r.member_id, date: format(r.date, "yyyy-MM-dd"),
+      memberId: r.member_id, date: toISTDateStr(r.date),
       usedMeals: { Breakfast: r.used_breakfast, Lunch: r.used_lunch, Dinner: r.used_dinner },
       usedCount: r.used_count,
     })));
@@ -58,7 +58,7 @@ router.get("/:memberId", async (req, res, next) => {
       params
     );
     res.json(rows.map((r) => ({
-      memberId: r.member_id, date: format(r.date, "yyyy-MM-dd"),
+      memberId: r.member_id, date: toISTDateStr(r.date),
       usedMeals: { Breakfast: r.used_breakfast, Lunch: r.used_lunch, Dinner: r.used_dinner },
       usedCount: r.used_count,
     })));

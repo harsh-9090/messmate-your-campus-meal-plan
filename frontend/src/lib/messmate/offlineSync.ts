@@ -3,7 +3,14 @@ import { scanApi } from "./api";
 import type { Meal, ScanResult } from "./types";
 import { todayISO, getActiveMeal } from "./dateHelpers";
 import { MEALS } from "./constants";
-import { differenceInCalendarDays } from "date-fns";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
+
+const toYMD = (val: string | Date | null | undefined): string => {
+  if (!val) return "";
+  if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+  const d = val instanceof Date ? val : new Date(val);
+  return Number.isNaN(d.getTime()) ? "" : format(d, "yyyy-MM-dd");
+};
 
 const STORE_KEY_DATA = "messmate_sync_data";
 const STORE_KEY_LOGS = "messmate_offline_logs";
@@ -122,10 +129,12 @@ export const offlineSync = {
     const mInfo = { memberId: member.memberId, name: member.name };
     const sub = member.subscription;
 
+    const today = todayISO();
+
     // Payment / Grace period check
     if (!sub.isPaid) {
-      const start = new Date(sub.startDate || member.createdAt);
-      const daysSinceStart = differenceInCalendarDays(now, start);
+      const startYMD = toYMD(sub.startDate || member.createdAt);
+      const daysSinceStart = startYMD ? differenceInCalendarDays(parseISO(today), parseISO(startYMD)) : 0;
       if (daysSinceStart > 3) {
         return this.logAndReturn({
           meal, status: "denied", code: "UNPAID", member: mInfo,
@@ -135,10 +144,12 @@ export const offlineSync = {
     }
 
     // Expiry check
-    if (todayISO() < (sub.startDate || "")) {
+    const startYMD = toYMD(sub.startDate);
+    const endYMD = toYMD(sub.endDate);
+    if (!startYMD || !endYMD || today < startYMD) {
       return this.logAndReturn({ meal, status: "denied", code: "EXPIRED", reason: "Plan not yet active", member: mInfo });
     }
-    if (todayISO() > (sub.endDate || "")) {
+    if (today > endYMD) {
       return this.logAndReturn({ meal, status: "denied", code: "EXPIRED", reason: "Plan expired", member: mInfo });
     }
 

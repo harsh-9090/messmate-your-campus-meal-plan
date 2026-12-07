@@ -30,7 +30,7 @@ import {
   MessageCircle,
   Trash2,
 } from "lucide-react";
-import { formatINR } from "@/lib/messmate/dateHelpers";
+import { formatINR, todayISO } from "@/lib/messmate/dateHelpers";
 import { toast } from "sonner";
 import { useState, useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
@@ -544,7 +544,7 @@ function WalkInPassDialog({ open, onOpenChange }: WalkInPassDialogProps) {
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestMobile, setGuestMobile] = useState("");
-  const [guestDate, setGuestDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [guestDate, setGuestDate] = useState(() => todayISO());
   const [guestMeal, setGuestMeal] = useState<Meal>("Lunch");
   const [createdPass, setCreatedPass] = useState<(GuestPass & { guest_mobile?: string }) | null>(null);
 
@@ -579,7 +579,7 @@ function WalkInPassDialog({ open, onOpenChange }: WalkInPassDialogProps) {
       setGuestName("");
       setGuestEmail("");
       setGuestMobile("");
-      setGuestDate(new Date().toISOString().split("T")[0]);
+      setGuestDate(todayISO());
       setGuestMeal("Lunch");
       setCreatedPass(null);
     }

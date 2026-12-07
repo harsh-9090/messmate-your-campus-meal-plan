@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
+import { toISTDateStr } from "../services/qrService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -25,27 +26,16 @@ router.get("/", async (req, res, next) => {
     
     const { rows } = await query(sql, params);
     
-    res.json(rows.map(r => {
-      // Handle timestamp/date objects gracefully if pg driver parses as Date
-      let dStr = r.date;
-      if (dStr instanceof Date) {
-        // Format to YYYY-MM-DD in local time boundary
-        const y = dStr.getFullYear();
-        const m = String(dStr.getMonth() + 1).padStart(2, '0');
-        const d = String(dStr.getDate()).padStart(2, '0');
-        dStr = `${y}-${m}-${d}`;
-      }
-      return {
-        id: r.id,
-        date: dStr,
-        meal: r.meal,
-        dietType: r.diet_type,
-        items: r.items,
-        notes: r.notes || "",
-        createdAt: r.created_at,
-        updatedAt: r.updated_at
-      };
-    }));
+    res.json(rows.map(r => ({
+      id: r.id,
+      date: toISTDateStr(r.date),
+      meal: r.meal,
+      dietType: r.diet_type,
+      items: r.items,
+      notes: r.notes || "",
+      createdAt: r.created_at,
+      updatedAt: r.updated_at
+    })));
   } catch (e) { next(e); }
 });
 
@@ -71,16 +61,9 @@ router.post("/", requireRole("admin"), async (req, res, next) => {
     `, [date, meal, dietType, items, notes]);
     
     const r = rows[0];
-    let dStr = r.date;
-    if (dStr instanceof Date) {
-      const y = dStr.getFullYear();
-      const m = String(dStr.getMonth() + 1).padStart(2, '0');
-      const d = String(dStr.getDate()).padStart(2, '0');
-      dStr = `${y}-${m}-${d}`;
-    }
     res.json({
       id: r.id,
-      date: dStr,
+      date: toISTDateStr(r.date),
       meal: r.meal,
       dietType: r.diet_type,
       items: r.items,

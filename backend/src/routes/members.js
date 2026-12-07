@@ -1,12 +1,12 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
-import { format, differenceInCalendarDays, addDays } from "date-fns";
+import { format, differenceInCalendarDays, addDays, parseISO } from "date-fns";
 import { body, validationResult } from "express-validator";
 import { query, rowToMember, stripPassword, withTx } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { getCache, setCache, delCache, delByPattern } from "../db/redis.js";
 import { nextMemberId } from "../services/memberIdService.js";
-import { getISTDate, getISTDateStr } from "../services/qrService.js";
+import { getISTDate, getISTDateStr, toISTDateStr } from "../services/qrService.js";
 import { queueEmailJob } from "../queues/notificationQueue.js";
 import { calculateAbsenceCredits } from "../services/absenceService.js";
 import { sseService } from "../services/sseService.js";
@@ -130,8 +130,8 @@ router.get("/export", requireRole("admin"), async (req, res, next) => {
       const status = m.isLeft ? "Left Mess" : (m.isActive ? "Active" : "Inactive");
       const mealsStr = m.subscription.meals.join(" & ");
       
-      const startDate = m.subscription.startDate ? format(new Date(m.subscription.startDate), "yyyy-MM-dd") : "N/A";
-      const endDate = m.subscription.endDate ? format(new Date(m.subscription.endDate), "yyyy-MM-dd") : "N/A";
+      const startDate = toISTDateStr(m.subscription.startDate) || "N/A";
+      const endDate = toISTDateStr(m.subscription.endDate) || "N/A";
       
       const paymentStatus = m.subscription.isPaid 
         ? "Paid" 
@@ -278,7 +278,7 @@ router.post("/",
       const { name, email, password, mobile = null, college, dob, planId, meals, startDate, amountPaid = 0, paymentMethod = "Cash", role = "member" } = req.body;
 
       const plan = (await query(`SELECT * FROM plans WHERE plan_id = $1`, [planId])).rows[0];
-      const start = startDate ? new Date(startDate) : getISTDate();
+      const start = parseISO(toISTDateStr(startDate) || getISTDateStr());
       const duration = plan?.duration_months ?? 1;
       const end = addDays(start, duration * 30 - 1);
       const id = await nextMemberId();
@@ -503,7 +503,7 @@ router.put("/:id/left", requireRole("admin"), async (req, res, next) => {
     if (!check.rows[0]) return res.status(404).json({ error: "Member not found" });
 
     const today = fmtDate(getISTDate());
-    const endDate = check.rows[0].sub_end_date ? fmtDate(new Date(check.rows[0].sub_end_date)) : null;
+    const endDate = toISTDateStr(check.rows[0].sub_end_date);
     if (endDate && endDate >= today) {
       return res.status(400).json({ error: "Cannot mark member as left while their plan is still active. Only expired members can be marked as left mess." });
     }
@@ -554,8 +554,10 @@ router.put("/:id/renew", requireRole("admin"), async (req, res, next) => {
     if (!currentMember) return res.status(404).json({ error: "Member not found" });
 
     // Validate days left before renewing
-    if (currentMember.sub_end_date) {
-      const daysLeft = differenceInCalendarDays(new Date(currentMember.sub_end_date), today);
+    const todayStr = getISTDateStr();
+    const currentEndStr = toISTDateStr(currentMember.sub_end_date);
+    if (currentEndStr) {
+      const daysLeft = differenceInCalendarDays(parseISO(currentEndStr), parseISO(todayStr));
       if (daysLeft > 2) {
         return res.status(400).json({ error: "Cannot renew plan early. You can only renew when the plan is expired or within 2 days of expiration." });
       }
@@ -573,15 +575,12 @@ router.put("/:id/renew", requireRole("admin"), async (req, res, next) => {
       credits = calc.totalCreditDays;
     }
 
-    let cycleStart = today;
-    if (currentMember.sub_end_date) {
-      const currentEnd = new Date(currentMember.sub_end_date);
-      if (fmtDate(currentEnd) >= fmtDate(today)) {
-        cycleStart = addDays(currentEnd, 1);
-      }
+    let cycleStart = parseISO(todayStr);
+    if (currentEndStr && currentEndStr >= todayStr) {
+      cycleStart = addDays(parseISO(currentEndStr), 1);
     }
     if (startDate) {
-      cycleStart = new Date(startDate);
+      cycleStart = parseISO(toISTDateStr(startDate) || todayStr);
     }
     const end = addDays(cycleStart, (duration * 30 - 1) + credits);
     const isPaid = amountPaid >= price && price > 0;
@@ -649,8 +648,8 @@ router.put("/:id/renew", requireRole("admin"), async (req, res, next) => {
       planDetails: {
         label: updatedMember.sub_plan_label,
         meals: updatedMember.sub_meals,
-        startDate: updatedMember.sub_start_date ? fmtDate(new Date(updatedMember.sub_start_date)) : "",
-        endDate: updatedMember.sub_end_date ? fmtDate(new Date(updatedMember.sub_end_date)) : "",
+        startDate: toISTDateStr(updatedMember.sub_start_date) || "",
+        endDate: toISTDateStr(updatedMember.sub_end_date) || "",
         price: updatedMember.sub_price_per_month,
         amountPaid: updatedMember.sub_amount_paid,
         dueAmount: Math.max(0, updatedMember.sub_price_per_month - updatedMember.sub_amount_paid)
@@ -720,8 +719,8 @@ router.put("/:id/payment", requireRole("admin"),
         planDetails: {
           label: updatedMember.sub_plan_label,
           meals: updatedMember.sub_meals,
-          startDate: updatedMember.sub_start_date ? fmtDate(new Date(updatedMember.sub_start_date)) : "",
-          endDate: updatedMember.sub_end_date ? fmtDate(new Date(updatedMember.sub_end_date)) : "",
+          startDate: toISTDateStr(updatedMember.sub_start_date) || "",
+          endDate: toISTDateStr(updatedMember.sub_end_date) || "",
           price: updatedMember.sub_price_per_month,
           amountPaid: updatedMember.sub_amount_paid,
           dueAmount: Math.max(0, updatedMember.sub_price_per_month - updatedMember.sub_amount_paid)
@@ -740,8 +739,10 @@ router.put("/:id/plan", requireRole("admin"), async (req, res, next) => {
     if (!current) return res.status(404).json({ error: "Not found" });
 
     const newMeals = meals ?? plan?.meals ?? current.sub_meals;
-    const newStart = startDate ? new Date(startDate) : current.sub_start_date;
-    const newEnd = startDate ? addDays(new Date(startDate), (plan?.duration_months ?? 1) * 30 - 1) : current.sub_end_date;
+    const newStartStr = startDate ? toISTDateStr(startDate) : toISTDateStr(current.sub_start_date);
+    const newEndStr = startDate
+      ? fmtDate(addDays(parseISO(newStartStr), (plan?.duration_months ?? 1) * 30 - 1))
+      : toISTDateStr(current.sub_end_date);
     const newPrice = plan?.price_per_month ?? current.sub_price_per_month;
     const newPaid = current.sub_amount_paid >= newPrice && newPrice > 0;
 
@@ -754,8 +755,8 @@ router.put("/:id/plan", requireRole("admin"), async (req, res, next) => {
          WHERE member_id = $8 AND status IN ('active', 'pending')`,
         [planId, plan?.label ?? "Custom", newMeals,
          newPrice,
-         newStart instanceof Date ? fmtDate(newStart) : newStart,
-         newEnd instanceof Date ? fmtDate(newEnd) : newEnd,
+         newStartStr,
+         newEndStr,
          newPaid, req.params.id]
       );
 
@@ -766,8 +767,8 @@ router.put("/:id/plan", requireRole("admin"), async (req, res, next) => {
          WHERE member_id = $8 RETURNING *`,
         [planId, plan?.label ?? "Custom", newMeals,
          newPrice,
-         newStart instanceof Date ? fmtDate(newStart) : newStart,
-         newEnd instanceof Date ? fmtDate(newEnd) : newEnd,
+         newStartStr,
+         newEndStr,
          newPaid, req.params.id]
       );
     });

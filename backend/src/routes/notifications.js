@@ -2,19 +2,12 @@ import { Router } from "express";
 import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { sendPushToAllMembers } from "../services/pushNotificationService.js";
+import { toISTDateStr } from "../services/qrService.js";
 
 const router = Router();
 router.use(verifyToken);
 
-const formatSqlDate = (d) => {
-  if (d instanceof Date) {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-  return d;
-};
+const formatSqlDate = (d) => toISTDateStr(d);
 
 // GET /notifications -> list currently active notifications for dashboard banner display
 router.get("/", async (req, res, next) => {

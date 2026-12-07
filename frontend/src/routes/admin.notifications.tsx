@@ -34,6 +34,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { todayISO } from "@/lib/messmate/dateHelpers";
 import type { DashboardNotification } from "@/lib/messmate/types";
 import { ConfirmDialog } from "@/components/messmate/ConfirmDialog";
 
@@ -471,7 +472,7 @@ function NotificationDialog({
                 className="flex-1 gap-2 justify-center hover:border-amber-500/50"
                 onClick={() => {
                   // For holiday, pre-fill holiday date matching today's YYYY-MM-DD
-                  const todayStr = new Date().toISOString().split("T")[0];
+                  const todayStr = todayISO();
                   setFormData({
                     ...formData,
                     type: "holiday",

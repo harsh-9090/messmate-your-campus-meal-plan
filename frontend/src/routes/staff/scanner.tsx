@@ -707,9 +707,17 @@ function CameraScanner({
   const scannerRef = useRef<any>(null);
   const lastRef = useRef<{ token: string; at: number } | null>(null);
   const pausedRef = useRef(paused);
+  const onDetectRef = useRef(onDetect);
+  const onErrorRef = useRef(onError);
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
+  useEffect(() => {
+    onDetectRef.current = onDetect;
+  }, [onDetect]);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   useEffect(() => {
     let cancelled = false;
@@ -718,7 +726,7 @@ function CameraScanner({
         const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode");
         if (cancelled) return;
 
-        // Enable hardware BarcodeDetector acceleration and restrict format to QR_CODE only for maximum speed
+        // Enable hardware BarcodeDetector acceleration when supported (Android/Chrome); iOS falls back to jsQR
         const scanner = new Html5Qrcode(containerId, {
           formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
           verbose: false,
@@ -739,17 +747,19 @@ function CameraScanner({
           )
             return;
           lastRef.current = { token: decoded, at: now };
-          onDetect(decoded);
+          onDetectRef.current(decoded);
         };
 
-        // 720p resolution is optimal for iOS and Android: sharp modules, no memory/CPU bottlenecks
+        const qrbox = (viewfinderWidth: number, viewfinderHeight: number) => {
+          const edge = Math.max(180, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72));
+          return { width: edge, height: edge };
+        };
+
         const primaryConfig = {
-          fps: 10,
-          videoConstraints: {
-            facingMode: "environment",
-            width: { ideal: 1280, max: 1920 },
-            height: { ideal: 720, max: 1080 },
-          },
+          fps: 12,
+          qrbox,
+          aspectRatio: 1,
+          disableFlip: false,
         };
 
         try {
@@ -761,28 +771,41 @@ function CameraScanner({
           );
         } catch {
           if (cancelled) return;
-          // Fallback to minimal constraints if device rejects ideal resolution
+          // Fallback to minimal constraints if device rejects aspectRatio/qrbox
           await scanner.start(
             { facingMode: "environment" },
-            { fps: 10 },
+            { fps: 10, qrbox },
             handleSuccess,
             () => {},
           );
         }
 
-        // Request continuous autofocus if supported by device camera track
+        // Ensure iOS Safari / standalone PWA <video> plays inline
         try {
-          const track = (scanner as any).getRunningTrackCapabilities?.();
-          if (track?.focusMode && track.focusMode.includes("continuous")) {
-            await scanner.applyVideoConstraints({
-              advanced: [{ focusMode: "continuous" } as any],
-            });
+          const videoEl = document.querySelector(`#${containerId} video`) as HTMLVideoElement | null;
+          if (videoEl) {
+            videoEl.setAttribute("playsinline", "true");
+            videoEl.playsInline = true;
+            videoEl.muted = true;
           }
         } catch {}
+
+        // Request continuous autofocus on non-iOS devices (iOS WebKit rejects focusMode constraint)
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        if (!isIOS) {
+          try {
+            const track = (scanner as any).getRunningTrackCapabilities?.();
+            if (track?.focusMode && track.focusMode.includes("continuous")) {
+              await scanner.applyVideoConstraints({
+                advanced: [{ focusMode: "continuous" } as any],
+              });
+            }
+          } catch {}
+        }
       } catch (e: any) {
         if (cancelled) return;
         const msg = e?.message || "Unable to access camera. Check permissions.";
-        onError(msg);
+        onErrorRef.current(msg);
       }
     })();
     return () => {
@@ -797,7 +820,7 @@ function CameraScanner({
         scannerRef.current = null;
       }
     };
-  }, [onDetect, onError]);
+  }, []);
 
   return (
     <div

@@ -5,7 +5,7 @@ import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import crypto from "crypto";
 import { format } from "date-fns";
 import { queueEmailJob, queuePushJob } from "../queues/notificationQueue.js";
-import { getISTDateStr } from "../services/qrService.js";
+import { getISTDateStr, toISTDateStr } from "../services/qrService.js";
 
 const router = Router();
 
@@ -67,7 +67,7 @@ router.post(
           queuePushJob("admins_staff", {
             payload: {
               title: "Pending Guest Pass Approval",
-              body: `${hostName} requested a guest pass for ${guestName || "Guest"} (${meal} on ${format(new Date(date), "yyyy-MM-dd")})`,
+              body: `${hostName} requested a guest pass for ${guestName || "Guest"} (${meal} on ${toISTDateStr(date)})`,
               url: "/admin/guest-passes",
             }
           });
@@ -96,7 +96,7 @@ router.get("/my-passes", verifyToken, requireRole("member"), async (req, res, ne
     // Format dates to string
     const formatted = rows.map((gp) => ({
       ...gp,
-      date: format(new Date(gp.date), "yyyy-MM-dd"),
+      date: toISTDateStr(gp.date),
     }));
     res.json(formatted);
   } catch (e) {
@@ -118,7 +118,7 @@ router.get("/pending", verifyToken, requireRole("admin"), async (req, res, next)
     );
     const formatted = rows.map((gp) => ({
       ...gp,
-      date: format(new Date(gp.date), "yyyy-MM-dd"),
+      date: toISTDateStr(gp.date),
     }));
     res.json(formatted);
   } catch (e) {
@@ -139,7 +139,7 @@ router.get("/", verifyToken, requireRole("admin"), async (req, res, next) => {
     );
     const formatted = rows.map((gp) => ({
       ...gp,
-      date: format(new Date(gp.date), "yyyy-MM-dd"),
+      date: toISTDateStr(gp.date),
     }));
     res.json(formatted);
   } catch (e) {
@@ -177,7 +177,7 @@ router.patch("/:id/approve", verifyToken, requireRole("admin"), async (req, res,
         memberId: gp.member_id,
         payload: {
           title: "Guest Pass Approved! 🎉",
-          body: `Your guest pass request for ${gp.guest_name || "Guest"} has been approved for ${gp.meal} on ${format(new Date(gp.date), "yyyy-MM-dd")}.`,
+          body: `Your guest pass request for ${gp.guest_name || "Guest"} has been approved for ${gp.meal} on ${toISTDateStr(gp.date)}.`,
           url: "/member",
         }
       });
@@ -210,7 +210,7 @@ router.get("/public/:token", async (req, res, next) => {
     const gp = rows[0];
     res.json({
       ...gp,
-      date: format(new Date(gp.date), "yyyy-MM-dd"),
+      date: toISTDateStr(gp.date),
     });
   } catch (e) {
     next(e);
@@ -270,7 +270,7 @@ router.post(
           email: guestEmail,
           guestName,
           passDetails: {
-            date: format(new Date(date), "yyyy-MM-dd"),
+            date: toISTDateStr(date),
             meal,
             price,
             qrToken,
@@ -280,7 +280,7 @@ router.post(
 
       res.status(201).json({
         ...pass,
-        date: format(new Date(pass.date), "yyyy-MM-dd"),
+        date: toISTDateStr(pass.date),
       });
     } catch (e) {
       next(e);

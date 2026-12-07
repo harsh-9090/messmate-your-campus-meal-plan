@@ -3,18 +3,13 @@ import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { format, addDays } from "date-fns";
 import { delCache } from "../db/redis.js";
-import { getISTDate } from "../services/qrService.js";
+import { getISTDate, toISTDateStr } from "../services/qrService.js";
 
 const router = Router();
 router.use(verifyToken);
 
-// Helper to format date object to YYYY-MM-DD
-const formatDate = (date) => {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-};
+// Helper to format date object to YYYY-MM-DD in IST
+const formatDate = (date) => toISTDateStr(date);
 
 // GET /skips -> Fetch skips for the logged-in member
 router.get("/", requireRole("member"), async (req, res, next) => {

@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, addDays, format, parseISO } from "date-fns";
 import { query } from "../db/index.js";
+import { toISTDateStr } from "./qrService.js";
 
 const fmtDate = (d) => format(d, "yyyy-MM-dd");
 
@@ -17,8 +18,11 @@ export async function calculateAbsenceCredits(memberId, startDate, endDate) {
     return { totalCreditDays: 0, streaks: [] };
   }
 
-  const startStr = typeof startDate === "string" ? startDate : fmtDate(startDate);
-  const endStr = typeof endDate === "string" ? endDate : fmtDate(endDate);
+  const startStr = toISTDateStr(startDate);
+  const endStr = toISTDateStr(endDate);
+  if (!startStr || !endStr) {
+    return { totalCreditDays: 0, streaks: [] };
+  }
 
   const start = parseISO(startStr);
   const end = parseISO(endStr);
@@ -55,8 +59,8 @@ export async function calculateAbsenceCredits(memberId, startDate, endDate) {
   // Group skips by date
   const skipsByDate = {};
   for (const r of skipRows) {
-    const dObj = r.skip_date instanceof Date ? r.skip_date : new Date(r.skip_date);
-    const dStr = fmtDate(dObj);
+    const dStr = toISTDateStr(r.skip_date);
+    if (!dStr) continue;
     if (!skipsByDate[dStr]) {
       skipsByDate[dStr] = [];
     }

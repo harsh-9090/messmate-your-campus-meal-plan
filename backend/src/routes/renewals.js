@@ -4,7 +4,8 @@ import { query, withTx } from "../db/index.js";
 import { requireRole, verifyToken } from "../middleware/authMiddleware.js";
 import { queueEmailJob, queuePushJob } from "../queues/notificationQueue.js";
 import { delCache, delByPattern } from "../db/redis.js";
-import { format, addDays } from "date-fns";
+import { format, addDays, parseISO } from "date-fns";
+import { toISTDateStr } from "../services/qrService.js";
 
 const fmtDate = (d) => format(d, "yyyy-MM-dd");
 
@@ -62,7 +63,7 @@ router.post("/my",
       const { rows } = await query(
         `INSERT INTO renewal_requests (member_id, plan_id, start_date) 
          VALUES ($1, $2, $3) RETURNING *`,
-        [memberId, planId, fmtDate(new Date(startDate))]
+        [memberId, planId, toISTDateStr(startDate)]
       );
 
       // 4. Notify Admins via Push
@@ -138,7 +139,7 @@ router.post("/:id/approve",
       const request = reqRows[0];
       const memberId = request.member_id;
 
-      const cycleStart = new Date(request.start_date);
+      const cycleStart = parseISO(toISTDateStr(request.start_date));
       const end = addDays(cycleStart, (request.duration_months || 1) * 30 - 1);
       const isPaid = amountPaid >= request.price_per_month && request.price_per_month > 0;
 

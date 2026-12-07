@@ -1,14 +1,9 @@
-import { format, differenceInCalendarDays } from "date-fns";
+import { differenceInCalendarDays, parseISO } from "date-fns";
 import { query, withTx } from "../db/index.js";
 import { getCache, setCache, delCache } from "../db/redis.js";
+import { getISTDate, getISTDateStr, toISTDateStr } from "./qrService.js";
 
-const getISTDate = () => {
-  const now = new Date();
-  const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-  return new Date(utc + (3600000 * 5.5)); // Force UTC+5.30 (Indian Standard Time)
-};
-
-const todayStr = () => format(getISTDate(), "yyyy-MM-dd");
+const todayStr = () => getISTDateStr();
 const fmt12 = (hhmm) => {
   const [h, m] = hhmm.split(":").map(Number);
   const p = h >= 12 ? "PM" : "AM";
@@ -54,8 +49,8 @@ export async function validateAndRecord({ member, meal, scannedBy, deviceInfo })
   const base = { memberId: member.memberId, memberName: member.name, meal, scannedBy, deviceInfo, dietServed: sub.dietType || 'Veg' };
 
   if (!sub.isPaid) {
-    const start = sub.startDate ? new Date(sub.startDate) : new Date(member.createdAt);
-    const daysSinceStart = differenceInCalendarDays(getISTDate(), start);
+    const startStr = toISTDateStr(sub.startDate || member.createdAt);
+    const daysSinceStart = startStr ? differenceInCalendarDays(parseISO(date), parseISO(startStr)) : 0;
     const gracePeriod = 3;
 
     if (daysSinceStart > gracePeriod) {
@@ -70,15 +65,15 @@ export async function validateAndRecord({ member, meal, scannedBy, deviceInfo })
   }
 
   const now = getISTDate();
-  const startDay = sub.startDate ? format(new Date(sub.startDate), "yyyy-MM-dd") : null;
-  const endDay = sub.endDate ? format(new Date(sub.endDate), "yyyy-MM-dd") : null;
+  const startDay = toISTDateStr(sub.startDate);
+  const endDay = toISTDateStr(sub.endDate);
 
   if (!startDay || !endDay || date < startDay) {
     await logScan({ ...base, status: "denied", code: "EXPIRED", reason: "Plan not yet active" });
     return { status: "denied", code: "EXPIRED", reason: "Plan not yet active", member: memberInfo, meal };
   }
   if (date > endDay) {
-    const daysAgo = differenceInCalendarDays(getISTDate(), new Date(sub.endDate));
+    const daysAgo = differenceInCalendarDays(parseISO(date), parseISO(endDay));
     const reason = `Plan expired ${daysAgo} day${daysAgo === 1 ? "" : "s"} ago`;
     await logScan({ ...base, status: "denied", code: "EXPIRED", reason });
     return { status: "denied", code: "EXPIRED", reason, member: memberInfo, meal };
@@ -154,7 +149,7 @@ export async function validateAndRecord({ member, meal, scannedBy, deviceInfo })
 
   const totalToday = sub.meals.length;
   const used = (usage.used_breakfast ? 1 : 0) + (usage.used_lunch ? 1 : 0) + (usage.used_dinner ? 1 : 0);
-  const daysLeft = sub.endDate ? Math.max(0, differenceInCalendarDays(new Date(sub.endDate), now)) : 0;
+  const daysLeft = endDay ? Math.max(0, differenceInCalendarDays(parseISO(endDay), parseISO(date))) : 0;
 
   return {
     status: "allowed", meal, member: memberInfo, planLabel: sub.planLabel, dietType: sub.dietType || 'Veg',

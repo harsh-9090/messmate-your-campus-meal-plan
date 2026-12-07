@@ -19,6 +19,20 @@ export function getISTDateStr() {
 }
 
 /**
+ * Formats a Date or ISO date string into YYYY-MM-DD in Asia/Kolkata (IST).
+ * Preserves bare "YYYY-MM-DD" strings without shifting.
+ */
+export function toISTDateStr(input) {
+  if (!input) return null;
+  if (typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    return input;
+  }
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+}
+
+/**
  * Generates an HMAC SHA-256 signature of the timestamp using the JWT_QR_SECRET.
  */
 function generateTimestampHash(timestamp) {

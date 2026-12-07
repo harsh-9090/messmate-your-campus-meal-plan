@@ -1,8 +1,9 @@
 import cron from "node-cron";
-import { differenceInCalendarDays, format } from "date-fns";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { query, rowToMember } from "../db/index.js";
 import { queueEmailJob, queuePushJob } from "../queues/notificationQueue.js";
 import { delCache, delByPattern } from "../db/redis.js";
+import { toISTDateStr } from "../services/qrService.js";
 
 const getISTDate = () => {
   const now = new Date();
@@ -29,7 +30,8 @@ export async function runDailyTasks() {
   );
   for (const r of soon) {
     const m = rowToMember(r);
-    const daysLeft = differenceInCalendarDays(new Date(m.subscription.endDate), getISTDate());
+    const endStr = toISTDateStr(m.subscription.endDate);
+    const daysLeft = endStr ? differenceInCalendarDays(parseISO(endStr), parseISO(todayStr)) : 0;
     await queueEmailJob("expiring_soon", { member: m, daysLeft });
     await queuePushJob("member", {
       memberId: m.memberId,

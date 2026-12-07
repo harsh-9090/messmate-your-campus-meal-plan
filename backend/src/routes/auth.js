@@ -7,7 +7,8 @@ import { nextMemberId } from "../services/memberIdService.js";
 import { authLimiter } from "../middleware/rateLimiter.js";
 import { verifyToken } from "../middleware/authMiddleware.js";
 import { delByPattern, blacklistToken, isTokenBlacklisted, getCache, setCache, delCache, incrementAttempts, setCooldown, checkCooldown } from "../db/redis.js";
-import { addDays, format } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
+import { getISTDateStr, toISTDateStr } from "../services/qrService.js";
 import crypto from "node:crypto";
 import { queueEmailJob, queuePushJob } from "../queues/notificationQueue.js";
 import { sseService } from "../services/sseService.js";
@@ -105,7 +106,7 @@ router.post("/register",
       if (planRows.length === 0) return res.status(400).json({ error: "Invalid plan selected" });
       const p = planRows[0];
 
-      const start = startDate ? new Date(startDate) : new Date();
+      const start = parseISO(toISTDateStr(startDate) || getISTDateStr());
       const end = addDays(start, (p.duration_months || 1) * 30 - 1);
       const hash = await bcrypt.hash(password, 10);
       

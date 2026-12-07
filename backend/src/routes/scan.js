@@ -3,7 +3,7 @@ import { body, validationResult } from "express-validator";
 import { format } from "date-fns";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { scanLimiter } from "../middleware/rateLimiter.js";
-import { verifyQRToken, getISTDateStr } from "../services/qrService.js";
+import { verifyQRToken, getISTDateStr, toISTDateStr } from "../services/qrService.js";
 import { query, rowToMember, stripPassword, withTx } from "../db/index.js";
 import { validateAndRecord } from "../services/scanValidator.js";
 
@@ -191,7 +191,7 @@ router.post("/validate",
           return res.status(200).json({ status: "denied", code: "EXPIRED", reason, meal, member: hostInfo });
         }
 
-        const gpDateStr = format(new Date(gp.date), "yyyy-MM-dd");
+        const gpDateStr = toISTDateStr(gp.date);
         if (gpDateStr !== todayStr) {
           const reason = `Guest pass is for date ${gpDateStr} but today is ${todayStr}`;
           await query(
@@ -298,8 +298,8 @@ router.get("/sync-data", requireRole("staff", "admin"), async (req, res, next) =
       subscription: {
         meals: m.subscription.meals,
         isPaid: m.subscription.isPaid,
-        startDate: m.subscription.startDate,
-        endDate: m.subscription.endDate,
+        startDate: toISTDateStr(m.subscription.startDate),
+        endDate: toISTDateStr(m.subscription.endDate),
         dietType: m.subscription.dietType || 'Veg',
         dueAmount: m.subscription.dueAmount,
         amountPaid: m.subscription.amountPaid,
@@ -355,7 +355,7 @@ router.post("/bulk-sync", requireRole("staff", "admin"), async (req, res, next) 
     // Process logs sequentially to maintain consistency
     for (const log of logs) {
       const { id, memberId, memberName, meal, status, code, reason, timestamp, dietServed, isGuestPass, guestToken } = log;
-      const dateStr = format(new Date(timestamp), "yyyy-MM-dd");
+      const dateStr = toISTDateStr(timestamp);
 
       await withTx(async (client) => {
         // 1. Insert scan log
@@ -446,7 +446,7 @@ router.get("/logs", async (req, res, next) => {
       memberId: l.member_id ?? "",
       memberName: l.member_name ?? "Unknown",
       meal: l.meal,
-      date: format(l.date, "yyyy-MM-dd"),
+      date: toISTDateStr(l.date),
       timestamp: l.ts,
       status: l.status,
       denialCode: l.denial_code ?? undefined,
