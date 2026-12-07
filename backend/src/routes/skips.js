@@ -2,7 +2,7 @@ import { Router } from "express";
 import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { format, addDays } from "date-fns";
-import { delCache } from "../db/redis.js";
+import { getCache, setCache, delCache, delByPattern } from "../db/redis.js";
 import { getISTDate, toISTDateStr } from "../services/qrService.js";
 
 const router = Router();
@@ -109,12 +109,14 @@ router.post("/toggle", requireRole("member"), async (req, res, next) => {
       );
     }
 
-    // Invalidate scan / usage cache
+    // Invalidate scan / usage / skip / headcount caches
     await delCache([
+      `messmate:skips:${memberId}:${date}`,
       `messmate:usage:${memberId}:${date}`,
       `messmate:usage:summary:${date}`,
       `messmate:report:daily:${date}`
     ]);
+    await delByPattern("headcount");
 
     res.json({ ok: true, date, meal, skipped: skip });
   } catch (e) {
@@ -206,12 +208,14 @@ router.post("/vacation", requireRole("member"), async (req, res, next) => {
     const cacheKeys = [];
     for (const d of datesToProcess) {
       cacheKeys.push(
+        `messmate:skips:${memberId}:${d}`,
         `messmate:usage:${memberId}:${d}`,
         `messmate:usage:summary:${d}`,
         `messmate:report:daily:${d}`
       );
     }
     await delCache(cacheKeys);
+    await delByPattern("headcount");
 
     res.json({ ok: true, message: cancel ? "Vacation canceled" : "Vacation confirmed" });
   } catch (e) {
@@ -239,6 +243,9 @@ router.get("/headcount", requireRole("staff", "admin"), async (req, res, next) =
 
     const startStr = toISTDateStr(start);
     const endStr = toISTDateStr(end);
+    const cacheKey = `messmate:headcount:${startStr}:${endStr}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
 
     // 1. Batched active subscribers per date and meal via generate_series
     const { rows: subRows } = await query(
@@ -289,6 +296,7 @@ router.get("/headcount", requireRole("staff", "admin"), async (req, res, next) =
       return { date: d, meals };
     });
 
+    await setCache(cacheKey, report, 120, "headcount"); // 2 min, tracked in group
     res.json(report);
   } catch (e) {
     next(e);

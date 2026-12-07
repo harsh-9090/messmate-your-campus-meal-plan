@@ -350,4 +350,10 @@ ALTER TABLE members ADD COLUMN IF NOT EXISTS left_reason TEXT;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS members_name_trgm_idx ON members USING GIN (name gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS members_id_trgm_idx ON members USING GIN (member_id gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS members_mobile_idx ON members(mobile);
+CREATE INDEX IF NOT EXISTS members_sub_meals_gin_idx ON members USING GIN (sub_meals) WHERE role = 'member' AND is_active = TRUE;
+CREATE INDEX IF NOT EXISTS renewal_requests_pending_idx ON renewal_requests(created_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS guest_passes_status_date_idx ON guest_passes(status, date);
+CREATE INDEX IF NOT EXISTS subscriptions_member_status_end_idx ON subscriptions(member_id, status, end_date DESC);
+CREATE INDEX IF NOT EXISTS meal_skips_date_meal_idx ON meal_skips(skip_date, meal);
 

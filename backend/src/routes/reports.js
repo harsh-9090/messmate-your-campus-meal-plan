@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { format, addDays, differenceInCalendarDays, parseISO } from "date-fns";
+import { format, addDays, addMonths, differenceInCalendarDays, parseISO } from "date-fns";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { query } from "../db/index.js";
 import { toCsv } from "../services/reportService.js";
@@ -63,7 +63,7 @@ router.get("/overview", async (_req, res, next) => {
       })),
     };
 
-    await setCache(cacheKey, result, 60); // 1 min
+    await setCache(cacheKey, result, 60, "report:overview"); // 1 min, tracked in group
     res.json(result);
   } catch (e) { next(e); }
 });
@@ -101,7 +101,7 @@ router.get("/stats", async (_req, res, next) => {
     data.renewed_list = data.renewed_list.map(r => stripPassword(rowToMember(r)));
     data.expired_list = data.expired_list.map(r => stripPassword(rowToMember(r)));
     
-    await setCache(cacheKey, data, 30); // 30s
+    await setCache(cacheKey, data, 30, "report:stats"); // 30s, tracked in group
     res.json(data);
   } catch (e) { next(e); }
 });
@@ -233,14 +233,17 @@ router.get("/monthly", async (req, res, next) => {
     const cached = await getCache(cacheKey);
     if (cached) return res.json(cached);
 
+    const monthStart = `${month}-01`;
+    const nextMonthStart = format(addMonths(parseISO(monthStart), 1), "yyyy-MM-dd");
+
     const { rows } = await query(
       `SELECT 
          COUNT(DISTINCT date)::int AS days,
          COALESCE(SUM(CASE WHEN used_breakfast THEN 1 ELSE 0 END),0)::int AS b,
          COALESCE(SUM(CASE WHEN used_lunch     THEN 1 ELSE 0 END),0)::int AS l,
          COALESCE(SUM(CASE WHEN used_dinner    THEN 1 ELSE 0 END),0)::int AS d
-       FROM meal_usage WHERE to_char(date, 'YYYY-MM') = $1`,
-      [month]
+       FROM meal_usage WHERE date >= $1::date AND date < $2::date`,
+      [monthStart, nextMonthStart]
     );
     const u = rows[0];
     const result = {
@@ -261,14 +264,17 @@ router.get("/yearly", async (req, res, next) => {
     const cached = await getCache(cacheKey);
     if (cached) return res.json(cached);
 
+    const yearStart = `${year}-01-01`;
+    const nextYearStart = `${Number(year) + 1}-01-01`;
+
     const { rows } = await query(
       `SELECT 
          COUNT(DISTINCT date)::int AS days,
          COALESCE(SUM(CASE WHEN used_breakfast THEN 1 ELSE 0 END),0)::int AS b,
          COALESCE(SUM(CASE WHEN used_lunch     THEN 1 ELSE 0 END),0)::int AS l,
          COALESCE(SUM(CASE WHEN used_dinner    THEN 1 ELSE 0 END),0)::int AS d
-       FROM meal_usage WHERE to_char(date, 'YYYY') = $1`,
-      [year]
+       FROM meal_usage WHERE date >= $1::date AND date < $2::date`,
+      [yearStart, nextYearStart]
     );
     const u = rows[0];
     const result = {
@@ -354,7 +360,7 @@ router.get("/denials", async (req, res, next) => {
     let total = 0;
     for (const r of rows) { grouped[r.denial_code || "UNKNOWN"] = r.c; total += r.c; }
     const result = { date, total, breakdown: grouped };
-    await setCache(cacheKey, result, 120); // 2 min
+    await setCache(cacheKey, result, 120, "report:finance"); // 2 min, tracked in group
     res.json(result);
   } catch (e) { next(e); }
 });
@@ -401,14 +407,17 @@ router.get("/finance", requireRole("admin"), async (req, res, next) => {
     const params = [];
 
     if (period === "day" && date) {
-      params.push(date);
-      where = `WHERE created_at::date = $${params.length}`;
+      const nextDay = format(addDays(parseISO(date), 1), "yyyy-MM-dd");
+      params.push(`${date}T00:00:00+05:30`, `${nextDay}T00:00:00+05:30`);
+      where = `WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz`;
     } else if (period === "month" && date) {
-      params.push(date + "%"); // date: 2024-05
-      where = `WHERE TO_CHAR(created_at, 'YYYY-MM') LIKE $${params.length}`;
+      const monthStart = `${date}-01`;
+      const nextMonth = format(addMonths(parseISO(monthStart), 1), "yyyy-MM-dd");
+      params.push(`${monthStart}T00:00:00+05:30`, `${nextMonth}T00:00:00+05:30`);
+      where = `WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz`;
     } else if (period === "year" && date) {
-      params.push(date + "%"); // date: 2024
-      where = `WHERE TO_CHAR(created_at, 'YYYY') LIKE $${params.length}`;
+      params.push(`${date}-01-01T00:00:00+05:30`, `${Number(date) + 1}-01-01T00:00:00+05:30`);
+      where = `WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz`;
     }
 
     // Grouping dimension for the trend chart depending on period
@@ -510,7 +519,7 @@ router.get("/finance", requireRole("admin"), async (req, res, next) => {
       plans,
       renewals_trend: renewalsTrend.reverse(),
     };
-    await setCache(cacheKey, result, 120); // 2 min
+    await setCache(cacheKey, result, 120, "report:finance"); // 2 min, tracked in group
     res.json(result);
   } catch (e) { next(e); }
 });

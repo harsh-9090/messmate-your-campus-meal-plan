@@ -3,6 +3,7 @@ import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { qrLimiter } from "../middleware/rateLimiter.js";
 import { generateQRToken, getISTDateStr } from "../services/qrService.js";
 import { query } from "../db/index.js";
+import { getCache, setCache } from "../db/redis.js";
 
 const router = Router();
 router.use(verifyToken, requireRole("member"), qrLimiter);
@@ -23,30 +24,42 @@ router.get("/token", async (req, res, next) => {
     
     const allowedMeals = rows[0].sub_meals || [];
     
-    // Check if today is a scheduled active holiday and which meals are blocked
+    // Check if today is a scheduled active holiday and which meals are blocked (Redis-cached)
     const todayStr = getISTDateStr();
-    const holidayRes = await query(
-      `SELECT content, block_breakfast, block_lunch, block_dinner
-       FROM dashboard_notifications 
-       WHERE type = 'holiday' AND holiday_date = $1 AND is_active = TRUE`,
-      [todayStr]
-    );
+    const holidayCacheKey = `messmate:holidays:${todayStr}`;
+    let holidayRows = await getCache(holidayCacheKey);
+    if (!holidayRows) {
+      const holidayRes = await query(
+        `SELECT content, block_breakfast, block_lunch, block_dinner
+         FROM dashboard_notifications 
+         WHERE type = 'holiday' AND holiday_date = $1 AND is_active = TRUE`,
+        [todayStr]
+      );
+      holidayRows = holidayRes.rows;
+      await setCache(holidayCacheKey, holidayRows, 600); // 10 min
+    }
     
     const blockedMeals = new Set();
     let holidayReason = "Mess is closed";
-    for (const row of holidayRes.rows) {
+    for (const row of holidayRows) {
       holidayReason = row.content;
       if (row.block_breakfast) blockedMeals.add("Breakfast");
       if (row.block_lunch) blockedMeals.add("Lunch");
       if (row.block_dinner) blockedMeals.add("Dinner");
     }
     
-    // Fetch user's registered skips for today
-    const skipsRes = await query(
-      `SELECT meal FROM meal_skips WHERE member_id = $1 AND skip_date = $2`,
-      [memberId, todayStr]
-    );
-    const skippedMeals = new Set(skipsRes.rows.map(r => r.meal));
+    // Fetch user's registered skips for today (Redis-cached)
+    const skipCacheKey = `messmate:skips:${memberId}:${todayStr}`;
+    let skippedList = await getCache(skipCacheKey);
+    if (!skippedList) {
+      const skipsRes = await query(
+        `SELECT meal FROM meal_skips WHERE member_id = $1 AND skip_date = $2`,
+        [memberId, todayStr]
+      );
+      skippedList = skipsRes.rows.map(r => r.meal);
+      await setCache(skipCacheKey, skippedList, 600); // 10 min
+    }
+    const skippedMeals = new Set(skippedList);
     
     // If all allowed meals in user's subscription are blocked, deny access
     if (allowedMeals.length > 0 && allowedMeals.every(m => blockedMeals.has(m))) {

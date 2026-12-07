@@ -23,6 +23,13 @@ export async function runDailyTasks() {
   ]);
   await delByPattern("report:expiring");
 
+  await query(
+    `UPDATE guest_passes
+     SET status = 'expired', updated_at = NOW()
+     WHERE status IN ('active', 'pending_approval') AND date < $1::date`,
+    [todayStr]
+  );
+
   const { rows: soon } = await query(
     `SELECT * FROM members
       WHERE role = 'member' AND is_active = TRUE

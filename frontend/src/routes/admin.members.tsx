@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useMemo, useState } from "react";
+import React, { Suspense, lazy, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { membersApi, configApi, authApi } from "@/lib/messmate/api";
 import { Card } from "@/components/ui/card";
@@ -42,11 +42,15 @@ import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ConfirmDialog } from "@/components/messmate/ConfirmDialog";
 import { useSSE } from "@/lib/messmate/useSSE";
-import {
-  ViewMemberDialog,
-  RenewMemberDialog,
-  RecordPaymentDialog,
-} from "@/components/messmate/MemberAdminDialogs";
+const ViewMemberDialog = lazy(() =>
+  import("@/components/messmate/MemberAdminDialogs").then((m) => ({ default: m.ViewMemberDialog }))
+);
+const RenewMemberDialog = lazy(() =>
+  import("@/components/messmate/MemberAdminDialogs").then((m) => ({ default: m.RenewMemberDialog }))
+);
+const RecordPaymentDialog = lazy(() =>
+  import("@/components/messmate/MemberAdminDialogs").then((m) => ({ default: m.RecordPaymentDialog }))
+);
 
 import { PAYMENT_METHODS } from "@/lib/messmate/constants";
 
@@ -218,11 +222,11 @@ function MembersPage() {
   const handleExportDuesPDF = async () => {
     setExportingPdf(true);
     try {
-      const [{ exportDuesPdf }, res] = await Promise.all([
+      const [{ exportDuesPdf }, dues] = await Promise.all([
         import("@/lib/messmate/exportDuesPdf"),
-        membersApi.list({ limit: 10000 }),
+        membersApi.dues(),
       ]);
-      exportDuesPdf(res.items || []);
+      exportDuesPdf(dues || []);
       toast.success("Expired & Dues PDF downloaded successfully!");
     } catch (err: any) {
       toast.error(err.message || "Failed to export Dues PDF");
@@ -1103,19 +1107,23 @@ function MembersPage() {
         />
       )}
       {renewing && (
-        <RenewMemberDialog
-          member={renewing}
-          plans={plans}
-          onClose={() => setRenewing(null)}
-          onSaved={invalidate}
-        />
+        <Suspense fallback={null}>
+          <RenewMemberDialog
+            member={renewing}
+            plans={plans}
+            onClose={() => setRenewing(null)}
+            onSaved={invalidate}
+          />
+        </Suspense>
       )}
       {paying && (
-        <RecordPaymentDialog
-          member={paying}
-          onClose={() => setPaying(null)}
-          onSaved={invalidate}
-        />
+        <Suspense fallback={null}>
+          <RecordPaymentDialog
+            member={paying}
+            onClose={() => setPaying(null)}
+            onSaved={invalidate}
+          />
+        </Suspense>
       )}
       <ConfirmDialog
         isOpen={deletingMember !== null}
@@ -1309,11 +1317,13 @@ function MembersPage() {
         isPending={reactivateM.isPending}
       />
 
-      <ViewMemberDialog
-        member={viewingMember}
-        onClose={() => setViewingMember(null)}
-        plans={plans}
-      />
+      <Suspense fallback={null}>
+        <ViewMemberDialog
+          member={viewingMember}
+          onClose={() => setViewingMember(null)}
+          plans={plans}
+        />
+      </Suspense>
     </div>
   );
 }

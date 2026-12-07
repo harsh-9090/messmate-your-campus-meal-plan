@@ -51,12 +51,16 @@ export async function getCache(key) {
 export async function setCache(key, value, ttlSeconds, group = null) {
   if (!isConnected) return;
   try {
-    await client.setEx(key, ttlSeconds, JSON.stringify(value));
     if (group) {
       const groupKey = `messmate:group:${group}`;
-      await client.sAdd(groupKey, key);
-      // Keep the group key alive slightly longer than the cached values
-      await client.expire(groupKey, ttlSeconds + 60);
+      await client
+        .multi()
+        .setEx(key, ttlSeconds, JSON.stringify(value))
+        .sAdd(groupKey, key)
+        .expire(groupKey, ttlSeconds + 60)
+        .exec();
+    } else {
+      await client.setEx(key, ttlSeconds, JSON.stringify(value));
     }
   } catch (err) {
     console.error(`[Redis] SET error for key ${key}:`, err.message);
@@ -90,13 +94,23 @@ export async function delByPattern(group) {
     const groupKey = `messmate:group:${group}`;
     const keys = await client.sMembers(groupKey);
     if (keys && keys.length > 0) {
-      await client.del([groupKey, ...keys]);
+      await client.unlink([groupKey, ...keys]);
     } else {
-      await client.del(groupKey);
+      await client.unlink(groupKey);
     }
   } catch (err) {
     console.error(`[Redis] DEL_GROUP error for ${group}:`, err.message);
   }
+}
+
+export async function invalidateReportCaches() {
+  await Promise.all([
+    delCache("messmate:report:weekly"),
+    delByPattern("report:overview"),
+    delByPattern("report:stats"),
+    delByPattern("report:finance"),
+    delByPattern("report:expiring"),
+  ]);
 }
 
 
@@ -190,6 +204,10 @@ export async function flushCache() {
   } catch (err) {
     console.error(`[Redis] FLUSHDB error:`, err.message);
   }
+}
+
+export function isRedisConnected() {
+  return isConnected;
 }
 
 export { client };

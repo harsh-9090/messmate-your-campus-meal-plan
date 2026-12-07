@@ -4,6 +4,7 @@ import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { format, subDays } from "date-fns";
 import { sendPushToAdminsAndStaff } from "../services/pushNotificationService.js";
 import { getISTDate, toISTDateStr } from "../services/qrService.js";
+import { getCache, setCache, delCache } from "../db/redis.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -118,6 +119,7 @@ router.post("/", async (req, res, next) => {
       }
     })();
 
+    await delCache("messmate:ratings:analytics");
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
@@ -125,6 +127,9 @@ router.post("/", async (req, res, next) => {
 // GET /ratings/analytics -> Get food feedback analytics (Admin/Staff only)
 router.get("/analytics", requireRole("admin", "staff"), async (req, res, next) => {
   try {
+    const cacheKey = "messmate:ratings:analytics";
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
     // 1. Fetch stats per dish
     const { rows: dishStats } = await query(`
       SELECT 
@@ -160,7 +165,7 @@ router.get("/analytics", requireRole("admin", "staff"), async (req, res, next) =
       LIMIT 100
     `);
 
-    res.json({
+    const result = {
       dishes: dishStats.map(d => ({
         dish_name: d.dish_name,
         avg_rating: d.avg_rating,
@@ -178,7 +183,9 @@ router.get("/analytics", requireRole("admin", "staff"), async (req, res, next) =
         memberName: c.member_name || "Anonymous",
         createdAt: c.created_at
       }))
-    });
+    };
+    await setCache(cacheKey, result, 120); // 2 min
+    res.json(result);
   } catch (e) { next(e); }
 });
 

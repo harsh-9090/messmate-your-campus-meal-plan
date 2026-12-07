@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { todayISO, formatTimestamp } from "@/lib/messmate/dateHelpers";
+import { useSSE } from "@/lib/messmate/useSSE";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ const REASONS = [
 ];
 
 function ScanLogsPage() {
+  useSSE({ notifyMembers: false });
   const [activeTab, setActiveTab] = useState<"feed" | "stats">("feed");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
@@ -44,14 +46,14 @@ function ScanLogsPage() {
   const allQ = useQuery({
     queryKey: ["logs", "recent", dateMode, dateParam],
     queryFn: () => scanApi.logs({ date: dateParam, limit: 500 }),
-    refetchInterval: 10_000,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
   const todayQ = useQuery({
     queryKey: ["logs", "today"],
     queryFn: () => scanApi.logs({ date: todayISO(), limit: 500 }),
     enabled: dateMode !== "today",
-    refetchInterval: dateMode !== "today" ? 10_000 : false,
+    refetchInterval: dateMode !== "today" ? 60_000 : false,
     refetchIntervalInBackground: false,
   });
 

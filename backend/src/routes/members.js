@@ -4,7 +4,7 @@ import { format, differenceInCalendarDays, addDays, parseISO } from "date-fns";
 import { body, validationResult } from "express-validator";
 import { query, rowToMember, stripPassword, withTx } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
-import { getCache, setCache, delCache, delByPattern } from "../db/redis.js";
+import { getCache, setCache, delCache, delByPattern, invalidateReportCaches } from "../db/redis.js";
 import { nextMemberId } from "../services/memberIdService.js";
 import { getISTDate, getISTDateStr, toISTDateStr } from "../services/qrService.js";
 import { queueEmailJob } from "../queues/notificationQueue.js";
@@ -105,6 +105,43 @@ router.get("/", requireRole("admin"), async (req, res, next) => {
     await setCache(cacheKey, result, 120, "member:list"); // 2 min, tracked in group
     res.json(result);
   } catch (e) { next(e); }
+});
+
+// dues (admin) - lightweight list for Dues PDF export
+router.get("/dues", requireRole("admin"), async (_req, res, next) => {
+  try {
+    const today = getISTDateStr();
+    const { rows } = await query(
+      `SELECT member_id, name, is_left, sub_plan_label, sub_end_date, sub_is_paid, sub_price_per_month, sub_amount_paid
+       FROM members
+       WHERE role = 'member'
+         AND (is_left IS FALSE OR is_left IS NULL)
+         AND (
+           sub_end_date < $1::date
+           OR sub_is_paid = FALSE
+           OR COALESCE(sub_amount_paid, 0) < COALESCE(sub_price_per_month, 0)
+         )
+       ORDER BY GREATEST(0, COALESCE(sub_price_per_month, 0) - COALESCE(sub_amount_paid, 0)) DESC, name ASC`,
+      [today]
+    );
+    res.json(
+      rows.map((r) => ({
+        memberId: r.member_id,
+        name: r.name,
+        isLeft: Boolean(r.is_left),
+        subscription: {
+          planLabel: r.sub_plan_label,
+          endDate: toISTDateStr(r.sub_end_date),
+          isPaid: r.sub_is_paid,
+          pricePerMonth: r.sub_price_per_month || 0,
+          amountPaid: r.sub_amount_paid || 0,
+          dueAmount: Math.max(0, (r.sub_price_per_month || 0) - (r.sub_amount_paid || 0)),
+        },
+      }))
+    );
+  } catch (e) {
+    next(e);
+  }
 });
 
 // export (admin)
@@ -313,7 +350,8 @@ router.post("/",
       });
       
       await delByPattern("member:list");
-      await delByPattern("report:expiring");
+      await delByPattern("headcount");
+      await invalidateReportCaches();
       sseService.broadcast("member_created", { memberId: id });
       
       if (amountPaid > 0) {
@@ -377,7 +415,8 @@ router.put("/bulk-left", requireRole("admin"), async (req, res, next) => {
       }
       await delCache(keysToDel);
       await delByPattern("member:list");
-      await delByPattern("report:expiring");
+      await delByPattern("headcount");
+      await invalidateReportCaches();
     }
 
     res.json({ ok: true, count: affectedIds.length, affectedIds });
@@ -464,7 +503,8 @@ router.put("/:id",
 
       await delCache([`messmate:member:${req.params.id}`, `messmate:member:${req.params.id}:subscription`]);
       await delByPattern("member:list");
-      await delByPattern("report:expiring");
+      await delByPattern("headcount");
+      await invalidateReportCaches();
       
       res.json(stripPassword(rowToMember(rows[0])));
   } catch (e) { next(e); }
@@ -604,19 +644,14 @@ router.put("/:id/renew", requireRole("admin"), async (req, res, next) => {
         [req.params.id, plan?.plan_id, plan?.label, plan?.meals || "{}", fmtDate(cycleStart), fmtDate(end), price, amountPaid, isPaid, plan?.diet_type || 'Veg']
       );
 
-      // 3. Update the member profile
+      // 3. Update non-trigger member fields (trg_sync_member_subscription already synced sub_* columns)
       const { rows } = await client.query(
         `UPDATE members SET 
-           sub_plan_id = $1, sub_plan_label = $2, sub_meals = $3,
-           sub_start_date = $4, sub_end_date = $5, 
-           sub_is_paid = $6, sub_price_per_month = $7, sub_amount_paid = $8,
-           sub_renewed_at = NOW(), sub_renewal_count = sub_renewal_count + 1,
-           sub_paid_at = CASE WHEN $6 THEN NOW() ELSE sub_paid_at END, 
-           sub_diet_type = $9,
+           sub_renewal_count = sub_renewal_count + 1,
            is_active = TRUE,
            updated_at = NOW()
-         WHERE member_id = $10 RETURNING *`,
-        [plan?.plan_id, plan?.label, plan?.meals || "{}", fmtDate(cycleStart), fmtDate(end), isPaid, price, amountPaid, plan?.diet_type || 'Veg', req.params.id]
+         WHERE member_id = $1 RETURNING *`,
+        [req.params.id]
       );
       return rows[0];
     });
@@ -666,28 +701,35 @@ router.put("/:id/payment", requireRole("admin"),
     try {
       const { amountPaid, paymentMethod = "Cash" } = req.body;
       const updatedMember = await withTx(async (client) => {
-        const { rows } = await client.query(
-          `UPDATE members SET 
-             sub_amount_paid = sub_amount_paid + $1,
-             sub_is_paid = (sub_amount_paid + $1) >= sub_price_per_month AND sub_price_per_month > 0,
-             sub_paid_at = CASE WHEN (sub_amount_paid + $1) >= sub_price_per_month AND sub_price_per_month > 0 THEN NOW() ELSE sub_paid_at END,
-             is_active = TRUE,
+        // trg_sync_member_subscription automatically syncs sub_amount_paid, sub_is_paid, sub_paid_at
+        const subUpd = await client.query(
+          `UPDATE subscriptions SET
+             amount_paid = amount_paid + $1,
+             is_paid = (amount_paid + $1) >= price_per_month AND price_per_month > 0,
+             paid_at = CASE WHEN (amount_paid + $1) >= price_per_month AND price_per_month > 0 THEN NOW() ELSE paid_at END,
+             status = CASE WHEN status = 'pending' THEN 'active' ELSE status END,
              updated_at = NOW()
-           WHERE member_id = $2 RETURNING *`,
+           WHERE member_id = $2 AND status IN ('active', 'pending')`,
           [amountPaid, req.params.id]
         );
-        if (rows.length > 0) {
-          await client.query(
-            `UPDATE subscriptions SET
-               amount_paid = amount_paid + $1,
-               is_paid = (amount_paid + $1) >= price_per_month AND price_per_month > 0,
-               paid_at = CASE WHEN (amount_paid + $1) >= price_per_month AND price_per_month > 0 THEN NOW() ELSE paid_at END,
-               status = CASE WHEN status = 'pending' THEN 'active' ELSE status END,
+        if (subUpd.rowCount === 0) {
+          // Fallback if member has no active/pending subscription row
+          const { rows } = await client.query(
+            `UPDATE members SET 
+               sub_amount_paid = sub_amount_paid + $1,
+               sub_is_paid = (sub_amount_paid + $1) >= sub_price_per_month AND sub_price_per_month > 0,
+               sub_paid_at = CASE WHEN (sub_amount_paid + $1) >= sub_price_per_month AND sub_price_per_month > 0 THEN NOW() ELSE sub_paid_at END,
+               is_active = TRUE,
                updated_at = NOW()
-             WHERE member_id = $2 AND status IN ('active', 'pending')`,
+             WHERE member_id = $2 RETURNING *`,
             [amountPaid, req.params.id]
           );
+          return rows[0];
         }
+        const { rows } = await client.query(
+          `UPDATE members SET is_active = TRUE, updated_at = NOW() WHERE member_id = $1 RETURNING *`,
+          [req.params.id]
+        );
         return rows[0];
       });
       if (!updatedMember) return res.status(404).json({ error: "Not found" });
@@ -702,7 +744,8 @@ router.put("/:id/payment", requireRole("admin"),
       
       await delCache([`messmate:member:${req.params.id}`, `messmate:member:${req.params.id}:subscription`]);
       await delByPattern("member:list");
-      await delByPattern("report:expiring");
+      await delByPattern("headcount");
+      await invalidateReportCaches();
 
       // Dispatch plan activation email asynchronously via queue
       if (updatedMember.email_verified === false) {
@@ -747,6 +790,7 @@ router.put("/:id/plan", requireRole("admin"), async (req, res, next) => {
     const newPaid = current.sub_amount_paid >= newPrice && newPrice > 0;
 
     const { rows } = await withTx(async (client) => {
+      // trg_sync_member_subscription automatically syncs sub_* columns on members
       await client.query(
         `UPDATE subscriptions SET
            plan_id = $1, plan_label = $2, meals = $3,
@@ -761,15 +805,8 @@ router.put("/:id/plan", requireRole("admin"), async (req, res, next) => {
       );
 
       return client.query(
-        `UPDATE members SET sub_plan_id = $1, sub_plan_label = $2, sub_meals = $3,
-           sub_price_per_month = $4, sub_start_date = $5, sub_end_date = $6,
-           sub_is_paid = $7, updated_at = NOW()
-         WHERE member_id = $8 RETURNING *`,
-        [planId, plan?.label ?? "Custom", newMeals,
-         newPrice,
-         newStartStr,
-         newEndStr,
-         newPaid, req.params.id]
+        `UPDATE members SET updated_at = NOW() WHERE member_id = $1 RETURNING *`,
+        [req.params.id]
       );
     });
     

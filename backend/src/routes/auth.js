@@ -6,7 +6,7 @@ import { query, rowToMember, stripPassword, withTx } from "../db/index.js";
 import { nextMemberId } from "../services/memberIdService.js";
 import { authLimiter } from "../middleware/rateLimiter.js";
 import { verifyToken } from "../middleware/authMiddleware.js";
-import { delByPattern, blacklistToken, isTokenBlacklisted, getCache, setCache, delCache, incrementAttempts, setCooldown, checkCooldown } from "../db/redis.js";
+import { delByPattern, invalidateReportCaches, blacklistToken, isTokenBlacklisted, getCache, setCache, delCache, incrementAttempts, setCooldown, checkCooldown } from "../db/redis.js";
 import { addDays, format, parseISO } from "date-fns";
 import { getISTDateStr, toISTDateStr } from "../services/qrService.js";
 import crypto from "node:crypto";
@@ -132,7 +132,7 @@ router.post("/register",
       });
       
       await delByPattern("member:list");
-      await delByPattern("report:expiring");
+      await invalidateReportCaches();
       sseService.broadcast("member_created", { memberId: mid });
       
       // Dispatch welcome email asynchronously via queue
@@ -209,9 +209,16 @@ router.post("/logout", async (req, res, next) => {
 });
 
 router.get("/me", verifyToken, async (req, res) => {
-  const m = await findUser(req.user.sub, { activeOnly: false });
+  const memberId = req.user.sub;
+  const cacheKey = `messmate:member:${memberId}`;
+  const cached = await getCache(cacheKey);
+  if (cached) return res.json(stripPassword(cached));
+
+  const m = await findUser(memberId, { activeOnly: false });
   if (!m) return res.status(404).json({ error: "Not found" });
-  res.json(stripPassword(m));
+  const clean = stripPassword(m);
+  await setCache(cacheKey, clean, 600); // 10 min
+  res.json(clean);
 });
 
 router.post("/forgot-password",
@@ -347,7 +354,7 @@ router.post("/verify-email", verifyToken,
       // Delete user details cache
       await delCache([`messmate:member:${memberId}`, `messmate:member:${memberId}:subscription`]);
       await delByPattern("member:list");
-      await delByPattern("report:expiring");
+      await invalidateReportCaches();
 
       res.json({ ok: true, message: "Email verified successfully!" });
     } catch (e) { next(e); }

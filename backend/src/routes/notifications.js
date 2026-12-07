@@ -3,7 +3,7 @@ import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { sendPushToAllMembers } from "../services/pushNotificationService.js";
 import { toISTDateStr, getISTDateStr } from "../services/qrService.js";
-import { delCache } from "../db/redis.js";
+import { getCache, setCache, delCache } from "../db/redis.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -13,6 +13,10 @@ const formatSqlDate = (d) => toISTDateStr(d);
 // GET /notifications -> list currently active notifications for dashboard banner display
 router.get("/", async (req, res, next) => {
   try {
+    const cacheKey = "messmate:notifications:active";
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
     const { rows } = await query(
       `SELECT id, title, content, type, holiday_date, start_time, end_time, is_active,
               block_breakfast, block_lunch, block_dinner, created_at, updated_at
@@ -21,7 +25,7 @@ router.get("/", async (req, res, next) => {
          AND NOW() BETWEEN start_time AND end_time
        ORDER BY start_time ASC`
     );
-    res.json(rows.map(r => ({
+    const result = rows.map(r => ({
       id: r.id,
       title: r.title,
       content: r.content,
@@ -35,7 +39,9 @@ router.get("/", async (req, res, next) => {
       blockDinner: r.block_dinner,
       createdAt: r.created_at,
       updatedAt: r.updated_at
-    })));
+    }));
+    await setCache(cacheKey, result, 300); // 5 min
+    res.json(result);
   } catch (e) { next(e); }
 });
 
@@ -114,6 +120,7 @@ router.post("/", requireRole("admin"), async (req, res, next) => {
     const r = rows[0];
 
     await delCache([
+      "messmate:notifications:active",
       `messmate:holidays:${getISTDateStr()}`,
       ...(r.holiday_date ? [`messmate:holidays:${formatSqlDate(r.holiday_date)}`] : []),
     ]);
@@ -204,6 +211,7 @@ router.put("/:id", requireRole("admin"), async (req, res, next) => {
     const r = rows[0];
 
     await delCache([
+      "messmate:notifications:active",
       `messmate:holidays:${getISTDateStr()}`,
       ...(r.holiday_date ? [`messmate:holidays:${formatSqlDate(r.holiday_date)}`] : []),
     ]);
@@ -233,6 +241,7 @@ router.delete("/:id", requireRole("admin"), async (req, res, next) => {
     if (rowCount === 0) return res.status(404).json({ error: "Notification not found" });
     const hDate = deletedRows[0]?.holiday_date;
     await delCache([
+      "messmate:notifications:active",
       `messmate:holidays:${getISTDateStr()}`,
       ...(hDate ? [`messmate:holidays:${formatSqlDate(hDate)}`] : []),
     ]);

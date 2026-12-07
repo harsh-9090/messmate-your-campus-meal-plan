@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { query } from "../db/index.js";
+import { invalidateReportCaches } from "../db/redis.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -46,6 +47,7 @@ router.delete("/:id", async (req, res, next) => {
   try {
     const { id } = req.params;
     await query(`DELETE FROM payments WHERE id = $1`, [id]);
+    await invalidateReportCaches();
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

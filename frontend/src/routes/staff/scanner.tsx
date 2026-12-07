@@ -36,6 +36,7 @@ import { toast } from "sonner";
 import { ThemeToggle } from "@/components/messmate/ThemeToggle";
 import { GhostLoader } from "@/components/messmate/GhostLoader";
 import { offlineSync } from "@/lib/messmate/offlineSync";
+import { useSSE } from "@/lib/messmate/useSSE";
 import { AdminSidebar, MobileAdminNav, MobileBottomNav } from "@/components/messmate/AdminSidebar";
 
 export const Route = createFileRoute("/staff/scanner")({
@@ -53,6 +54,7 @@ export const Route = createFileRoute("/staff/scanner")({
 });
 
 function ScannerPage() {
+  useSSE({ notifyMembers: false });
   const authUser = useAuth((s) => s.user);
   const _hasHydrated = useAuth((s) => s._hasHydrated);
   const logout = useAuth((s) => s.logout);
@@ -82,7 +84,7 @@ function ScannerPage() {
   const logsQ = useQuery({
     queryKey: ["scanner-logs", authUser?.id],
     queryFn: () => scanApi.logs({ date: todayISO(), limit: 12 }),
-    refetchInterval: 5_000,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
 

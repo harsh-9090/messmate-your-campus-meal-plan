@@ -51,11 +51,11 @@ function FinancePage() {
   const handleExportDuesPDF = async () => {
     setExportingPdf(true);
     try {
-      const [{ exportDuesPdf }, res] = await Promise.all([
+      const [{ exportDuesPdf }, dues] = await Promise.all([
         import("@/lib/messmate/exportDuesPdf"),
-        membersApi.list({ limit: 10000 }),
+        membersApi.dues(),
       ]);
-      exportDuesPdf(res.items || []);
+      exportDuesPdf(dues || []);
       toast.success("Expired & Dues PDF downloaded successfully!");
     } catch (err: any) {
       toast.error(err.message || "Failed to export Dues PDF");

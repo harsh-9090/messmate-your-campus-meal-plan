@@ -8,6 +8,7 @@ import { query, rowToMember, stripPassword, withTx } from "../db/index.js";
 import { validateAndRecord } from "../services/scanValidator.js";
 
 import { getCache, setCache, delCache } from "../db/redis.js";
+import { sseService } from "../services/sseService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -223,6 +224,7 @@ router.post("/validate",
            VALUES ($1, $2, $3, $4, NOW(), 'allowed', $5)`,
           [gp.member_id, hostInfo.name, meal, todayStr, req.user.sub]
         );
+        sseService.broadcast("scan_recorded", { meal, status: "allowed", isGuestPass: true });
 
         return res.status(200).json({
           status: "allowed",

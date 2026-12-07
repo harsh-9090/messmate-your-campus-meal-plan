@@ -2,6 +2,7 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 import { query, withTx } from "../db/index.js";
 import { getCache, setCache, delCache } from "../db/redis.js";
 import { getISTDate, getISTDateStr, toISTDateStr } from "./qrService.js";
+import { sseService } from "./sseService.js";
 
 const todayStr = () => getISTDateStr();
 const fmt12 = (hhmm) => {
@@ -33,6 +34,7 @@ async function logScan({ memberId, memberName, meal, status, code, reason, scann
     invalidateKeys.push(`messmate:scan:denials:${date}`);
   }
   await delCache(invalidateKeys);
+  sseService.broadcast("scan_recorded", { meal, status, memberId: memberId || null });
 }
 
 /** Strict 5-step validation. */
@@ -85,12 +87,18 @@ export async function validateAndRecord({ member, meal, scannedBy, deviceInfo })
     return { status: "denied", code: "NOT_IN_PLAN", reason, member: memberInfo, meal };
   }
 
-  // Check if today's meal is skipped
-  const skipCheck = await query(
-    `SELECT 1 FROM meal_skips WHERE member_id = $1 AND skip_date = $2 AND meal = $3`,
-    [member.memberId, date, meal]
-  );
-  if (skipCheck.rows.length > 0) {
+  // Check if today's meal is skipped (Redis-cached per member/date)
+  const skipCacheKey = `messmate:skips:${member.memberId}:${date}`;
+  let skippedMeals = await getCache(skipCacheKey);
+  if (!skippedMeals) {
+    const skipCheck = await query(
+      `SELECT meal FROM meal_skips WHERE member_id = $1 AND skip_date = $2`,
+      [member.memberId, date]
+    );
+    skippedMeals = skipCheck.rows.map((r) => r.meal);
+    await setCache(skipCacheKey, skippedMeals, 600); // 10 min
+  }
+  if (skippedMeals.includes(meal)) {
     const reason = `You have opted to skip ${meal} today.`;
     await logScan({ ...base, status: "denied", code: "MEAL_SKIPPED", reason });
     return { status: "denied", code: "MEAL_SKIPPED", reason, member: memberInfo, meal };

@@ -3,7 +3,7 @@ import { body, validationResult } from "express-validator";
 import { query, withTx } from "../db/index.js";
 import { requireRole, verifyToken } from "../middleware/authMiddleware.js";
 import { queueEmailJob, queuePushJob } from "../queues/notificationQueue.js";
-import { delCache, delByPattern } from "../db/redis.js";
+import { delCache, delByPattern, invalidateReportCaches } from "../db/redis.js";
 import { format, addDays, parseISO } from "date-fns";
 import { toISTDateStr } from "../services/qrService.js";
 
@@ -168,19 +168,14 @@ router.post("/:id/approve",
           [memberId, request.plan_id, request.label, request.meals || "{}", fmtDate(cycleStart), fmtDate(end), request.price_per_month, amountPaid, isPaid, request.diet_type || "Veg"]
         );
 
-        // 4. Update the member profile
+        // 4. Update non-trigger member fields (trg_sync_member_subscription already synced sub_* columns)
         await client.query(
           `UPDATE members SET 
-             sub_plan_id = $1, sub_plan_label = $2, sub_meals = $3,
-             sub_start_date = $4, sub_end_date = $5, 
-             sub_is_paid = $6, sub_price_per_month = $7, sub_amount_paid = $8,
-             sub_renewed_at = NOW(), sub_renewal_count = sub_renewal_count + 1,
-             sub_paid_at = CASE WHEN $6 THEN NOW() ELSE sub_paid_at END, 
-             sub_diet_type = $9,
+             sub_renewal_count = sub_renewal_count + 1,
              is_active = TRUE,
              updated_at = NOW()
-           WHERE member_id = $10`,
-          [request.plan_id, request.label, request.meals || "{}", fmtDate(cycleStart), fmtDate(end), isPaid, request.price_per_month, amountPaid, request.diet_type || "Veg", memberId]
+           WHERE member_id = $1`,
+          [memberId]
         );
 
         // 5. Insert payment if > 0
@@ -192,9 +187,10 @@ router.post("/:id/approve",
         }
       });
 
-      await delCache([`messmate:member:${memberId}`, `messmate:member:${memberId}:subscription`, `messmate:report:weekly`]);
+      await delCache([`messmate:member:${memberId}`, `messmate:member:${memberId}:subscription`]);
       await delByPattern("member:list");
-      await delByPattern("report:expiring");
+      await delByPattern("headcount");
+      await invalidateReportCaches();
 
       queueEmailJob("activation", {
         member: { memberId, name: request.name, email: request.email },

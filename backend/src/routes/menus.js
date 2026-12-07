@@ -2,6 +2,7 @@ import { Router } from "express";
 import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { toISTDateStr } from "../services/qrService.js";
+import { getCache, setCache, delByPattern } from "../db/redis.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -10,6 +11,9 @@ router.use(verifyToken);
 router.get("/", async (req, res, next) => {
   try {
     const { date, startDate, endDate } = req.query;
+    const cacheKey = `messmate:menus:${date || `${startDate || "all"}:${endDate || "all"}`}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
     
     let sql = "SELECT * FROM menus";
     const params = [];
@@ -26,7 +30,7 @@ router.get("/", async (req, res, next) => {
     
     const { rows } = await query(sql, params);
     
-    res.json(rows.map(r => ({
+    const result = rows.map(r => ({
       id: r.id,
       date: toISTDateStr(r.date),
       meal: r.meal,
@@ -35,7 +39,9 @@ router.get("/", async (req, res, next) => {
       notes: r.notes || "",
       createdAt: r.created_at,
       updatedAt: r.updated_at
-    })));
+    }));
+    await setCache(cacheKey, result, 1800, "menus"); // 30 min, tracked in group
+    res.json(result);
   } catch (e) { next(e); }
 });
 
@@ -60,6 +66,7 @@ router.post("/", requireRole("admin"), async (req, res, next) => {
       RETURNING *
     `, [date, meal, dietType, items, notes]);
     
+    await delByPattern("menus");
     const r = rows[0];
     res.json({
       id: r.id,
@@ -82,6 +89,7 @@ router.delete("/:id", requireRole("admin"), async (req, res, next) => {
     if (rowCount === 0) {
       return res.status(404).json({ error: "Menu not found" });
     }
+    await delByPattern("menus");
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
