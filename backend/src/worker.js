@@ -10,6 +10,7 @@ import {
   sendGuestPassEmail,
   sendDailySummaryEmailToAdmin,
   sendBirthdayEmail,
+  sendPlainEmail,
 } from "./services/notificationService.js";
 import {
   sendPushToMember,
@@ -63,6 +64,9 @@ export function startWorker() {
             break;
           case "birthday_wish":
             await sendBirthdayEmail(data.member);
+            break;
+          case "plain":
+            await sendPlainEmail({ to: data.to, subject: data.subject, text: data.text });
             break;
           default:
             console.error(`[WORKER] Unknown email type: ${data.type}`);

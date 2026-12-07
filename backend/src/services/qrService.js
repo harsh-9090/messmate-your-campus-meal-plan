@@ -3,13 +3,19 @@ import { format } from "date-fns";
 import crypto from "node:crypto";
 
 /**
+ * Returns the current Date shifted to Indian Standard Time (IST, UTC+5:30).
+ */
+export function getISTDate() {
+  const now = new Date();
+  const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+  return new Date(utc + (3600000 * 5.5));
+}
+
+/**
  * Returns today's date consistently formatted in Indian Standard Time (IST, UTC+5.30).
  */
 export function getISTDateStr() {
-  const now = new Date();
-  const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-  const ist = new Date(utc + (3600000 * 5.5));
-  return format(ist, "yyyy-MM-dd");
+  return format(getISTDate(), "yyyy-MM-dd");
 }
 
 /**

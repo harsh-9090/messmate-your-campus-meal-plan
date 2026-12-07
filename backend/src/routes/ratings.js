@@ -3,6 +3,7 @@ import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { format, subDays } from "date-fns";
 import { sendPushToAdminsAndStaff } from "../services/pushNotificationService.js";
+import { getISTDate } from "../services/qrService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -12,7 +13,7 @@ const fmtDate = (d) => format(d, "yyyy-MM-dd");
 // GET /ratings/status -> Fetch eaten but unrated meals for today and yesterday
 router.get("/status", async (req, res, next) => {
   try {
-    const today = new Date();
+    const today = getISTDate();
     const todayStr = fmtDate(today);
     const yesterdayStr = fmtDate(subDays(today, 1));
 

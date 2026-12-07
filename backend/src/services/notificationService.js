@@ -511,3 +511,29 @@ export async function sendBirthdayEmail(member) {
   }
 }
 
+export async function sendPlainEmail({ to, subject, text }) {
+  if (!to || !subject || !text) {
+    console.warn("[NOTIFY] Missing fields for plain email. Skipping.");
+    return;
+  }
+
+  const escapedHtml = String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br/>");
+
+  const html = `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 25px; border: 1px solid #e5e7eb; border-radius: 12px; background-color: #ffffff;">
+      <p style="font-size: 15px; color: #374151; line-height: 1.6; margin: 0;">${escapedHtml}</p>
+    </div>
+  `;
+
+  try {
+    await sendEmail({ to, subject, html });
+    console.log(`[NOTIFY] Plain email sent to ${to}`);
+  } catch (err) {
+    console.error(`[NOTIFY-ERROR] Failed to send plain email to ${to}:`, err.message);
+  }
+}
+

@@ -21,7 +21,7 @@ router.get("/", async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT id, title, content, type, holiday_date, start_time, end_time, is_active,
-              block_breakfast, block_lunch, block_dinner
+              block_breakfast, block_lunch, block_dinner, created_at, updated_at
        FROM dashboard_notifications
        WHERE is_active = TRUE
          AND NOW() BETWEEN start_time AND end_time
@@ -124,7 +124,7 @@ router.post("/", requireRole("admin"), async (req, res, next) => {
       sendPushToAllMembers({
         title: `Notice: ${title}`,
         body: content,
-        url: "/dashboard",
+        url: "/member",
       }).catch((pushErr) => {
         console.error("[PUSH-ERROR] Failed to send notice push notifications:", pushErr.message);
       });

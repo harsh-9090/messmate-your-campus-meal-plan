@@ -237,7 +237,7 @@ router.post("/validate",
         await query(
           `INSERT INTO scan_logs (meal, date, ts, status, denial_code, denial_reason, scanned_by)
            VALUES ($1, $2, NOW(), 'denied', 'INVALID_TOKEN', 'Invalid or expired QR code', $3)`,
-          [meal, format(new Date(), "yyyy-MM-dd"), req.user.sub]
+          [meal, todayStr, req.user.sub]
         );
         return res.status(200).json({ status: "denied", code: "INVALID_TOKEN", reason: "Invalid or expired QR code", meal });
       }
@@ -266,7 +266,7 @@ router.post("/validate",
         await query(
           `INSERT INTO scan_logs (member_id, member_name, meal, date, ts, status, denial_code, denial_reason, scanned_by)
            VALUES ($1, $2, $3, $4, NOW(), 'denied', 'WRONG_MEAL_QR', $5, $6)`,
-          [memberId, member ? member.name : null, meal, format(new Date(), "yyyy-MM-dd"), reason, req.user.sub]
+          [memberId, member ? member.name : null, meal, todayStr, reason, req.user.sub]
         );
         return res.status(200).json({
           status: "denied",

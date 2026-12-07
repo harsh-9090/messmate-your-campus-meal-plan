@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { query, withTx } from "../db/index.js";
-import { getCache, setCache, delCache } from "../db/redis.js";
+import { getCache, setCache, delCache, flushCache } from "../db/redis.js";
 import { body, param, validationResult } from "express-validator";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -245,18 +245,6 @@ router.delete("/plans/:planId", requireRole("admin"), async (req, res, next) => 
 });
 
 // --- Meal windows ---
-router.get("/windows", async (_req, res, next) => {
-  try {
-    const cached = await getCache("messmate:window:list");
-    if (cached) return res.json(cached);
-
-    const { rows } = await query(`SELECT * FROM meal_windows ORDER BY start_time ASC`);
-    const result = rows.map((w) => ({ meal: w.meal, startTime: w.start_time, endTime: w.end_time, isActive: w.is_active, guestPrice: w.guest_price }));
-    await setCache("messmate:window:list", result, 1800); // 30 min
-    res.json(result);
-  } catch (e) { next(e); }
-});
-
 router.put("/windows/:meal", requireRole("admin"), windowUpdateSchema, async (req, res, next) => {
   try {
     const { startTime, endTime, guestPrice } = req.body;
@@ -305,8 +293,8 @@ router.post("/factory-reset", requireRole("admin"), async (req, res, next) => {
       );
       
       const publicIds = membersWithPhotos.map(m => {
-        const matches = m.photo_url.match(/\/v\d+\/messmate\/(.+?)\./);
-        return matches ? `messmate/${matches[1]}` : null;
+        const matches = m.photo_url.match(/\/v\d+\/(.+)\.[a-z]+$/i);
+        return matches ? matches[1] : null;
       }).filter(Boolean);
 
       if (publicIds.length > 0) {
@@ -356,10 +344,7 @@ router.post("/factory-reset", requireRole("admin"), async (req, res, next) => {
     });
     
     // Clear entire Redis cache to prevent stale data
-    const redisClient = (await import("../db/redis.js")).redisClient;
-    if (redisClient) {
-      await redisClient.flushdb();
-    }
+    await flushCache();
     
     res.json({ ok: true, message: "Factory reset complete" });
   } catch (e) { next(e); }

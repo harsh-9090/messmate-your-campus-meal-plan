@@ -126,7 +126,7 @@ router.post("/:id/approve",
       const { id } = req.params;
 
       const { rows: reqRows } = await query(
-        `SELECT r.*, m.name, m.email, m.mobile, m.sub_amount_paid, m.sub_price_per_month, p.label, p.meals, p.price_per_month, p.duration_months
+        `SELECT r.*, m.name, m.email, m.mobile, m.sub_amount_paid, m.sub_price_per_month, p.label, p.meals, p.price_per_month, p.duration_months, p.diet_type
          FROM renewal_requests r
          JOIN members m ON r.member_id = m.member_id
          JOIN plans p ON r.plan_id = p.plan_id
@@ -161,10 +161,10 @@ router.post("/:id/approve",
         await client.query(
           `INSERT INTO subscriptions (
             member_id, plan_id, plan_label, meals, start_date, end_date,
-            price_per_month, amount_paid, is_paid, paid_at, status, renewed_at
+            price_per_month, amount_paid, is_paid, paid_at, status, renewed_at, diet_type
           )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $9 THEN NOW() ELSE NULL END, 'active', NOW())`,
-          [memberId, request.plan_id, request.label, request.meals || "{}", fmtDate(cycleStart), fmtDate(end), request.price_per_month, amountPaid, isPaid]
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $9 THEN NOW() ELSE NULL END, 'active', NOW(), $10)`,
+          [memberId, request.plan_id, request.label, request.meals || "{}", fmtDate(cycleStart), fmtDate(end), request.price_per_month, amountPaid, isPaid, request.diet_type || "Veg"]
         );
 
         // 4. Update the member profile
@@ -175,10 +175,11 @@ router.post("/:id/approve",
              sub_is_paid = $6, sub_price_per_month = $7, sub_amount_paid = $8,
              sub_renewed_at = NOW(), sub_renewal_count = sub_renewal_count + 1,
              sub_paid_at = CASE WHEN $6 THEN NOW() ELSE sub_paid_at END, 
+             sub_diet_type = $9,
              is_active = TRUE,
              updated_at = NOW()
-           WHERE member_id = $9`,
-          [request.plan_id, request.label, request.meals || "{}", fmtDate(cycleStart), fmtDate(end), isPaid, request.price_per_month, amountPaid, memberId]
+           WHERE member_id = $10`,
+          [request.plan_id, request.label, request.meals || "{}", fmtDate(cycleStart), fmtDate(end), isPaid, request.price_per_month, amountPaid, request.diet_type || "Veg", memberId]
         );
 
         // 5. Insert payment if > 0

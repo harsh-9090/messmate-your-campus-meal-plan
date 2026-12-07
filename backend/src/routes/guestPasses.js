@@ -178,7 +178,7 @@ router.patch("/:id/approve", verifyToken, requireRole("admin"), async (req, res,
         payload: {
           title: "Guest Pass Approved! 🎉",
           body: `Your guest pass request for ${gp.guest_name || "Guest"} has been approved for ${gp.meal} on ${format(new Date(gp.date), "yyyy-MM-dd")}.`,
-          url: "/dashboard",
+          url: "/member",
         }
       });
     }

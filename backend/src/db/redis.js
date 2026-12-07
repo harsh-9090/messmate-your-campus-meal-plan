@@ -183,6 +183,15 @@ export async function checkCooldown(key) {
   }
 }
 
+export async function flushCache() {
+  if (!isConnected) return;
+  try {
+    await client.flushDb();
+  } catch (err) {
+    console.error(`[Redis] FLUSHDB error:`, err.message);
+  }
+}
+
 export { client };
 
 

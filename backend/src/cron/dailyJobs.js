@@ -36,7 +36,7 @@ export async function runDailyTasks() {
       payload: {
         title: "Subscription Expiring Soon ⚠️",
         body: `Your meal plan subscription expires in ${daysLeft} days (on ${m.subscription.endDate}). Please visit the mess office to renew.`,
-        url: "/dashboard",
+        url: "/member",
       }
     });
   }

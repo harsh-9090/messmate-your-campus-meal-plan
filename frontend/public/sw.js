@@ -12,7 +12,7 @@ self.addEventListener("push", (event) => {
       badge: "/favicon.png",
       vibrate: [100, 50, 100],
       data: {
-        url: payload.url || "/dashboard",
+        url: payload.url || "/member",
       },
     };
 
@@ -25,7 +25,7 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192x192.png",
       badge: "/favicon.png",
       data: {
-        url: "/dashboard",
+        url: "/member",
       },
     };
 
@@ -36,7 +36,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const clickUrl = event.notification.data?.url || "/dashboard";
+  const clickUrl = event.notification.data?.url || "/member";
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {

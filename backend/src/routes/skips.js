@@ -3,6 +3,7 @@ import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { format, addDays } from "date-fns";
 import { delCache } from "../db/redis.js";
+import { getISTDate } from "../services/qrService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -21,8 +22,9 @@ router.get("/", requireRole("member"), async (req, res, next) => {
     const memberId = req.user.sub;
     const { startDate, endDate } = req.query;
 
-    const start = startDate ? startDate : formatDate(new Date());
-    const end = endDate ? endDate : formatDate(addDays(new Date(), 7));
+    const istNow = getISTDate();
+    const start = startDate ? startDate : formatDate(istNow);
+    const end = endDate ? endDate : formatDate(addDays(istNow, 7));
 
     const { rows } = await query(
       `SELECT id, skip_date, meal, created_at
@@ -144,7 +146,7 @@ router.post("/vacation", requireRole("member"), async (req, res, next) => {
     }
 
     // Vacations can only start tomorrow or later to avoid complex cut-off rules
-    const todayStr = formatDate(new Date());
+    const todayStr = formatDate(getISTDate());
     const startStr = formatDate(start);
     if (startStr <= todayStr) {
       return res.status(400).json({ error: "Vacations can only be planned starting from tomorrow" });
@@ -227,8 +229,9 @@ router.get("/headcount", requireRole("staff", "admin"), async (req, res, next) =
   try {
     const { startDate, endDate } = req.query;
 
-    const start = startDate ? startDate : formatDate(new Date());
-    const end = endDate ? endDate : formatDate(addDays(new Date(), 7));
+    const istNow = getISTDate();
+    const start = startDate ? startDate : formatDate(istNow);
+    const end = endDate ? endDate : formatDate(addDays(istNow, 7));
 
     // Generate date range list in JS
     const dateList = [];

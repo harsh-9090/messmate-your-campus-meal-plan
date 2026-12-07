@@ -1,11 +1,12 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
-import { format, differenceInDays, startOfDay, isBefore, addDays, differenceInMonths, endOfMonth, min } from "date-fns";
+import { format, differenceInCalendarDays, addDays } from "date-fns";
 import { body, validationResult } from "express-validator";
 import { query, rowToMember, stripPassword, withTx } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { getCache, setCache, delCache, delByPattern } from "../db/redis.js";
 import { nextMemberId } from "../services/memberIdService.js";
+import { getISTDate, getISTDateStr } from "../services/qrService.js";
 import { queueEmailJob } from "../queues/notificationQueue.js";
 import { calculateAbsenceCredits } from "../services/absenceService.js";
 import { sseService } from "../services/sseService.js";
@@ -23,12 +24,6 @@ const router = Router();
 router.use(verifyToken);
 
 const fmtDate = (d) => format(d, "yyyy-MM-dd");
-
-const getISTDate = () => {
-  const now = new Date();
-  const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-  return new Date(utc + (3600000 * 5.5)); // Force UTC+5.30 (Indian Standard Time)
-};
 
 // Get birthdays today (admin)
 router.get("/birthdays/today", requireRole("admin"), async (req, res, next) => {
@@ -74,7 +69,7 @@ router.get("/", requireRole("admin"), async (req, res, next) => {
       params.push(planId);
       where.push(`sub_plan_id = $${params.length}`);
     }
-    const today = fmtDate(new Date());
+    const today = getISTDateStr();
     if (status === "expired") { params.push(today); where.push(`sub_end_date < $${params.length}::date`); }
     if (status === "unpaid") where.push(`sub_is_paid = FALSE`);
     if (status === "active") { params.push(today); where.push(`sub_is_paid = TRUE AND sub_end_date >= $${params.length}::date`); }
@@ -560,7 +555,7 @@ router.put("/:id/renew", requireRole("admin"), async (req, res, next) => {
 
     // Validate days left before renewing
     if (currentMember.sub_end_date) {
-      const daysLeft = differenceInDays(new Date(currentMember.sub_end_date), today);
+      const daysLeft = differenceInCalendarDays(new Date(currentMember.sub_end_date), today);
       if (daysLeft > 2) {
         return res.status(400).json({ error: "Cannot renew plan early. You can only renew when the plan is expired or within 2 days of expiration." });
       }
@@ -581,7 +576,7 @@ router.put("/:id/renew", requireRole("admin"), async (req, res, next) => {
     let cycleStart = today;
     if (currentMember.sub_end_date) {
       const currentEnd = new Date(currentMember.sub_end_date);
-      if (currentEnd >= today) {
+      if (fmtDate(currentEnd) >= fmtDate(today)) {
         cycleStart = addDays(currentEnd, 1);
       }
     }
