@@ -72,7 +72,7 @@ import { ThemeToggle } from "@/components/messmate/ThemeToggle";
 import { GhostLoader } from "@/components/messmate/GhostLoader";
 
 const EmailVerificationPanel = lazy(() =>
-  import("@/components/messmate/MemberExtras").then((m) => ({ default: m.EmailVerificationPanel }))
+  import("@/components/auth/EmailVerificationPanel").then((m) => ({ default: m.EmailVerificationPanel }))
 );
 const WrappedStatsDialog = lazy(() =>
   import("@/components/messmate/MemberExtras").then((m) => ({ default: m.WrappedStatsDialog }))
