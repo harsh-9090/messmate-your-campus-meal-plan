@@ -185,6 +185,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
       <body>
         <div
           id="pwa-splash"
+          aria-hidden="true"
           style={{
             position: "fixed",
             inset: 0,
@@ -231,7 +232,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
                 gap: "8px",
               }}
             >
-              <h1
+              <span
                 style={{
                   color: "rgba(242, 235, 217, 0.95)",
                   fontWeight: 600,
@@ -242,7 +243,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
                 }}
               >
                 Mom's Kitchen
-              </h1>
+              </span>
             </div>
           </div>
         </div>

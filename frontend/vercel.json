@@ -2,6 +2,10 @@
   "version": 2,
   "rewrites": [
     {
+      "source": "/og-image.png",
+      "destination": "/client/og-image.png"
+    },
+    {
       "source": "/site.webmanifest",
       "destination": "/client/site.webmanifest"
     },

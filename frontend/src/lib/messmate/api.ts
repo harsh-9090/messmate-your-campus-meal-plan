@@ -286,7 +286,7 @@ export const configApi = {
     request<Plan>("/config/plans", { method: "POST", body: JSON.stringify(plan) }),
   removePlan: (planId: string) =>
     request<{ ok: true }>(`/config/plans/${planId}`, { method: "DELETE" }),
-  listWindows: () => request<MealWindow[]>("/config/windows"),
+  listWindows: (signal?: AbortSignal) => request<MealWindow[]>("/config/windows", { signal }),
   updateWindow: (meal: Meal, startTime: string, endTime: string, guestPrice?: number) =>
     request<MealWindow>(`/config/windows/${meal}`, {
       method: "PUT",
@@ -294,7 +294,8 @@ export const configApi = {
     }),
   factoryReset: () =>
     request<{ ok: true; message: string }>("/config/factory-reset", { method: "POST" }),
-  getBrandConfig: () => request<BrandConfig>("/config/brand", { auth: false }),
+  getBrandConfig: (signal?: AbortSignal) =>
+    request<BrandConfig>("/config/brand", { auth: false, signal }),
   updateBrandConfig: (data: BrandConfig) => request<BrandConfig>("/config/brand", { method: "PUT", body: JSON.stringify(data) }),
 };
 
