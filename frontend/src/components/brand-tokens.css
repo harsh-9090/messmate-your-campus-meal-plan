@@ -19,7 +19,14 @@
   font-display: swap;
 }
 
-:is(.mk-landing, .mk-auth, .mk-auth-dialog, body:has(.mk-admin)) {
+:is(
+  .mk-landing,
+  .mk-auth,
+  .mk-auth-dialog,
+  body:has(.mk-admin),
+  body:has(.mk-student),
+  .mk-guest-pass
+) {
   --mk-primary: #123d29;
   --mk-background: #faf8ef;
   --mk-secondary-background: #e4f2df;

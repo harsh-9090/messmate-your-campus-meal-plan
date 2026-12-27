@@ -99,6 +99,7 @@ export function ThemeToggle({ transition = "circle" }: { transition?: "circle" |
       onClick={toggleTheme}
       className="rounded-full w-10 h-10 transition-all hover:bg-muted active:scale-90"
       title={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+      aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
     >
       {theme === "light" ? (
         <Moon className="h-5 w-5 text-muted-foreground transition-transform duration-300 hover:text-primary hover:rotate-12" />

@@ -1,52 +1,108 @@
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import { Star } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Sparkles, Star } from "lucide-react";
 
-export function WrappedStatsDialog({ wrappedData }: { wrappedData: any }) {
-  if (!wrappedData) return null;
+interface WrappedData {
+  totalMeals: number;
+  favoriteMeal: string;
+  savings: number;
+  uniqueDays: number;
+}
+
+export function WrappedStatsDialog({ wrappedData }: { wrappedData: unknown }) {
+  const data = wrappedData as WrappedData | null | undefined;
+  if (!data) return null;
+
+  const hasMeals = typeof data.totalMeals === "number" && data.totalMeals > 0;
+
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" className="w-full mt-4 bg-primary/5 dark:bg-primary/10 text-primary border-primary/20 hover:bg-primary/10 hover:text-primary">
-          <Star className="w-4 h-4 mr-2" /> My Food Journey 🏆
+        <Button
+          variant="outline"
+          className="mt-4 min-h-[44px] w-full rounded-full border-primary/20 bg-primary/5 font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+        >
+          <Star className="mr-2 h-4 w-4" aria-hidden="true" />
+          View my Wrapped
         </Button>
       </DialogTrigger>
-      <DialogContent className="w-[92vw] sm:max-w-md mx-auto rounded-[2rem] sm:rounded-[2rem] p-0 overflow-hidden bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 dark:from-emerald-800 dark:via-emerald-900 dark:to-teal-950 border-none shadow-[0_20px_50px_rgba(4,47,46,0.6)]">
-        <div className="p-6 text-center text-white relative">
-          <div className="absolute top-0 right-0 p-4 opacity-20 rotate-12 text-6xl select-none pointer-events-none">✨</div>
-          <div className="absolute bottom-0 left-0 p-4 opacity-20 -rotate-12 text-6xl select-none pointer-events-none">🍔</div>
+      <DialogContent className="w-[92vw] max-w-md overflow-hidden rounded-[28px] border border-[#E4F2DF]/25 bg-[#123D29] p-0 text-[#FAF8EF]">
+        <div
+          className="relative p-6 text-center space-y-5"
+          style={{
+            background:
+              "radial-gradient(circle at 90% 10%, rgb(245 223 131 / 20%), transparent 46%), linear-gradient(160deg, #123D29 0%, #174B33 60%, #1B5038 100%)",
+          }}
+        >
+          <DialogHeader className="items-center text-center sm:text-center space-y-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5DF83] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#123D29]">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              Your stats
+            </span>
+            <DialogTitle className="font-display text-2xl font-bold text-[#FAF8EF] sm:text-3xl pt-1">
+              Mom&apos;s Kitchen Wrapped
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#D3E2D6]">
+              A snapshot of your scanned meals and membership usage.
+            </DialogDescription>
+          </DialogHeader>
 
-          <h2 className="text-3xl font-black tracking-tight mb-6 text-white drop-shadow-md">
-            Mom's Kitchen Wrapped
-          </h2>
-
-          <div className="space-y-4 relative z-10">
-            <div className="bg-white/10 rounded-2xl p-4 backdrop-blur-xl border border-white/10 border-t-white/40 shadow-xl drop-shadow-sm">
-              <div className="text-4xl font-black drop-shadow-md">{wrappedData.totalMeals}</div>
-              <div className="text-sm font-semibold uppercase tracking-wider opacity-90 mt-1">Total Meals Eaten</div>
+          {!hasMeals ? (
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-6 text-sm text-[#E4F2DF]">
+              Your dining stats will show up here once you check in for your first meal.
             </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-white/10 rounded-2xl p-4 backdrop-blur-xl border border-white/10 border-t-white/40 shadow-xl drop-shadow-sm">
-                <div className="text-2xl font-black drop-shadow-md">{wrappedData.favoriteMeal}</div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider opacity-90 mt-1">Favorite Meal</div>
+          ) : (
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
+                <div className="font-display text-4xl font-bold text-[#FAF8EF]">
+                  {data.totalMeals}
+                </div>
+                <div className="mt-1 text-xs font-semibold uppercase tracking-wider text-[#D3E2D6]">
+                  Total meals scanned
+                </div>
               </div>
-              <div className="bg-white/10 rounded-2xl p-4 backdrop-blur-xl border border-white/10 border-t-white/40 shadow-xl drop-shadow-sm">
-                <div className="text-2xl font-black drop-shadow-md">{wrappedData.uniqueDays}</div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider opacity-90 mt-1">Days Visited</div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
+                  <div className="font-display text-xl font-bold text-[#FAF8EF]">
+                    {data.favoriteMeal}
+                  </div>
+                  <div className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#D3E2D6]">
+                    Favourite meal
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
+                  <div className="font-display text-xl font-bold text-[#FAF8EF]">
+                    {data.uniqueDays}
+                  </div>
+                  <div className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#D3E2D6]">
+                    Days visited
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[#F5DF83]/45 bg-[#F5DF83]/15 p-5">
+                <div className="text-[11px] font-bold uppercase tracking-widest text-[#F5DF83]">
+                  Estimated savings
+                </div>
+                <div className="mt-1 font-display text-3xl font-bold text-[#FAF8EF]">
+                  ₹{data.savings.toLocaleString("en-IN")}
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[#E4F2DF]/85">
+                  Based on a ₹120/meal estimate compared to your recorded plan payments.
+                </p>
               </div>
             </div>
+          )}
 
-            <div className="bg-white/20 rounded-2xl p-5 backdrop-blur-xl border border-white/20 border-t-white/50 shadow-2xl mt-2 drop-shadow-md">
-              <div className="text-xs uppercase tracking-widest font-bold opacity-90 mb-1">Estimated Savings</div>
-              <div className="text-4xl font-black text-emerald-50 drop-shadow-lg">
-                ₹{wrappedData.savings.toLocaleString('en-IN')}
-              </div>
-              <div className="text-xs opacity-80 mt-2 font-medium">Compared to eating out every meal!</div>
-            </div>
-          </div>
-
-          <p className="text-xs text-white/70 mt-6 font-medium">Thanks for being a great messmate! 🎉</p>
+          <p className="text-xs text-[#D3E2D6]">Thanks for dining with Mom&apos;s Kitchen.</p>
         </div>
       </DialogContent>
     </Dialog>

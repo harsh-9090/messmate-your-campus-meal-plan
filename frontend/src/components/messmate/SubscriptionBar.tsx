@@ -8,9 +8,11 @@ export function SubscriptionBar({ sub }: { sub: Subscription }) {
     differenceInCalendarDays(parseISO(sub.endDate), parseISO(sub.startDate)),
   );
   const elapsed = Math.min(totalDays, daysElapsed(sub.startDate));
-  const left = Math.max(0, daysRemaining(sub.endDate));
+  const rawLeft = daysRemaining(sub.endDate);
+  const left = Math.max(0, rawLeft);
   const pct = (elapsed / totalDays) * 100;
-  const expired = left <= 0;
+  const expired = rawLeft < 0;
+  const endsToday = rawLeft === 0;
 
   return (
     <div className="space-y-2">
@@ -18,7 +20,13 @@ export function SubscriptionBar({ sub }: { sub: Subscription }) {
         <span>
           Day {elapsed} of {totalDays}
         </span>
-        <span>{expired ? "Expired" : `${left} day${left === 1 ? "" : "s"} left`}</span>
+        <span>
+          {expired
+            ? "Expired"
+            : endsToday
+              ? "Ends today"
+              : `${left} day${left === 1 ? "" : "s"} left`}
+        </span>
       </div>
       <div className="relative h-3 overflow-hidden rounded-full bg-muted">
         <div
