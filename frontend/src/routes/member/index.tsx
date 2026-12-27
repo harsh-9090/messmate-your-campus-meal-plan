@@ -12,6 +12,7 @@ import {
   ratingsApi,
   guestPassesApi,
   renewalsApi,
+  memberBootstrapApi,
 } from "@/lib/messmate/api";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
@@ -396,10 +397,44 @@ function MemberPortal() {
 
   const qc = useQueryClient();
 
+  // Single-request bootstrap hydrates all home queries & QR tokens (saves 10+ HTTP calls per load)
+  const bootstrapQ = useQuery({
+    queryKey: ["member-bootstrap", authUser?.id, todayStr],
+    queryFn: async () => {
+      const data = await memberBootstrapApi.get();
+      const uid = authUser!.id;
+      qc.setQueryData(["member", uid], data.member);
+      qc.setQueryData(["windows"], data.windows);
+      qc.setQueryData(["brand-config"], data.brandConfig);
+      qc.setQueryData(["menus", "day", data.date], data.menus);
+      qc.setQueryData(["notifications-active"], data.notifications);
+      qc.setQueryData(["my-skips"], data.skips);
+      qc.setQueryData(["my-logs"], data.recentLogs);
+      qc.setQueryData(["unrated-meals"], data.unratedMeals);
+      qc.setQueryData(["renewal-request"], data.pendingRenewal);
+      qc.setQueryData(["my-wrapped", uid], data.wrapped);
+      if (data.qr?.status === 200 && data.qr.data) {
+        qc.setQueryData(["qr-token-daily", uid], data.qr.data);
+        if (typeof window !== "undefined") {
+          localStorage.setItem(
+            `messmate:today:qr_tokens:${uid}`,
+            JSON.stringify({ date: data.date, data: data.qr.data }),
+          );
+        }
+      }
+      return data;
+    },
+    enabled: !!authUser,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const bootstrapReady = !bootstrapQ.isPending;
+
   const meQ = useQuery({
     queryKey: ["member", authUser?.id],
     queryFn: () => membersApi.get(authUser!.id),
-    enabled: !!authUser,
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 5 * 60_000,
   });
 
   const memberDob = meQ.data?.dob;
@@ -442,10 +477,16 @@ function MemberPortal() {
     return () => clearTimeout(timer);
   }, [isBirthday, todayStr]);
 
-  const windowsQ = useQuery({ queryKey: ["windows"], queryFn: () => configApi.listWindows() });
+  const windowsQ = useQuery({
+    queryKey: ["windows"],
+    queryFn: () => configApi.listWindows(),
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 1000 * 60 * 60,
+  });
   const brandConfigQ = useQuery({
     queryKey: ["brand-config"],
     queryFn: () => configApi.getBrandConfig(),
+    enabled: !!authUser && bootstrapReady,
     staleTime: 1000 * 60 * 60,
     retry: 1,
   });
@@ -453,49 +494,56 @@ function MemberPortal() {
   const wrappedQ = useQuery({
     queryKey: ["my-wrapped", authUser?.id],
     queryFn: () => membersApi.getMyWrapped(authUser!.id),
-    enabled: !!authUser,
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 1000 * 60 * 60,
   });
   const logsQ = useQuery({
     queryKey: ["my-logs"],
     queryFn: () => scanApi.logs({ limit: 14 }),
-    enabled: !!authUser,
-    refetchInterval: activeView === "home" || activeView === "history" ? 15_000 : false,
-    refetchIntervalInBackground: false,
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 60_000,
   });
   const menusQ = useQuery({
     queryKey: ["menus", "day", todayStr],
     queryFn: () => menusApi.list({ date: todayStr }),
-    enabled: !!authUser,
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 1000 * 60 * 15,
   });
   const notificationsQ = useQuery({
     queryKey: ["notifications-active"],
     queryFn: () => notificationsApi.list(),
-    enabled: !!authUser,
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 1000 * 60 * 5,
   });
   const skipsQ = useQuery({
     queryKey: ["my-skips"],
     queryFn: () => skipsApi.listMySkips(todayStr, addDaysISO(todayISO(), 30)),
-    enabled: !!authUser,
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 1000 * 60 * 5,
   });
   const myPassesQ = useQuery({
     queryKey: ["my-guest-passes"],
     queryFn: () => guestPassesApi.myPasses(),
-    enabled: !!authUser,
+    enabled: !!authUser && activeView === "pass",
+    staleTime: 1000 * 60 * 5,
   });
   const unratedQ = useQuery({
     queryKey: ["unrated-meals"],
     queryFn: () => ratingsApi.getUnrated(),
-    enabled: !!authUser,
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 1000 * 60 * 5,
   });
   const renewalReqQ = useQuery({
     queryKey: ["renewal-request"],
     queryFn: () => renewalsApi.getMyRequest(),
-    enabled: !!authUser,
+    enabled: !!authUser && bootstrapReady,
+    staleTime: 1000 * 60 * 5,
   });
   const plansQ = useQuery({
     queryKey: ["plans"],
     queryFn: () => configApi.listPlans(),
     enabled: !!authUser && (activeView === "profile" || showRenewalDialog),
+    staleTime: 1000 * 60 * 60,
   });
 
   const createGuestPassM = useMutation({

@@ -33,7 +33,7 @@ function AdminAnalytics() {
   const summaryQ = useQuery({
     queryKey: ["usage", "summary"],
     queryFn: () => usageApi.summaryToday(),
-    refetchInterval: 30_000,
+    refetchInterval: 300_000,
     refetchIntervalInBackground: false,
   });
 

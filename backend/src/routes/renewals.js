@@ -4,6 +4,7 @@ import { query, withTx } from "../db/index.js";
 import { requireRole, verifyToken } from "../middleware/authMiddleware.js";
 import { queueEmailJob, queuePushJob } from "../queues/notificationQueue.js";
 import { delCache, delByPattern, invalidateReportCaches } from "../db/redis.js";
+import { getMemberPendingRenewal } from "../services/dataCacheService.js";
 import { format, addDays, parseISO } from "date-fns";
 import { toISTDateStr } from "../services/qrService.js";
 
@@ -18,15 +19,8 @@ const router = Router();
 // GET /api/v1/renewals/my - Fetch member's pending request
 router.get("/my", verifyToken, async (req, res, next) => {
   try {
-    const { rows } = await query(
-      `SELECT r.*, p.label as plan_label, p.price_per_month 
-       FROM renewal_requests r
-       JOIN plans p ON r.plan_id = p.plan_id
-       WHERE r.member_id = $1 AND r.status = 'pending'
-       ORDER BY r.created_at DESC LIMIT 1`,
-      [req.user.sub]
-    );
-    res.json(rows[0] || null);
+    const result = await getMemberPendingRenewal(req.user.sub);
+    res.json(result);
   } catch (e) {
     next(e);
   }
@@ -65,6 +59,8 @@ router.post("/my",
          VALUES ($1, $2, $3) RETURNING *`,
         [memberId, planId, toISTDateStr(startDate)]
       );
+
+      await delCache(`messmate:renewal:my:${memberId}`);
 
       // 4. Notify Admins via Push
       queuePushJob("admins", {
@@ -187,7 +183,11 @@ router.post("/:id/approve",
         }
       });
 
-      await delCache([`messmate:member:${memberId}`, `messmate:member:${memberId}:subscription`]);
+      await delCache([
+        `messmate:member:${memberId}`,
+        `messmate:member:${memberId}:subscription`,
+        `messmate:renewal:my:${memberId}`,
+      ]);
       await delByPattern("member:list");
       await delByPattern("headcount");
       await invalidateReportCaches();
@@ -225,6 +225,7 @@ router.post("/:id/reject", verifyToken, requireRole("admin"), async (req, res, n
 
     if (rows.length === 0) return res.status(404).json({ error: "Pending request not found" });
     const reqData = rows[0];
+    await delCache(`messmate:renewal:my:${reqData.member_id}`);
 
     // fetch member email
     const member = await query(`SELECT name, email FROM members WHERE member_id = $1`, [reqData.member_id]);

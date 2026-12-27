@@ -1,7 +1,16 @@
 import { Router } from "express";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { query, withTx } from "../db/index.js";
-import { getCache, setCache, delCache, flushCache } from "../db/redis.js";
+import { flushCache } from "../db/redis.js";
+import { l1Clear } from "../utils/l1Cache.js";
+import {
+  getActivePlans,
+  getActiveWindows,
+  getBrandConfig,
+  invalidatePlansCache,
+  invalidateWindowsCache,
+  invalidateBrandCache,
+} from "../services/dataCacheService.js";
 import { body, param, validationResult } from "express-validator";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -131,14 +140,8 @@ const windowUpdateSchema = [
 // --- Plans (Public) ---
 router.get("/plans", async (_req, res, next) => {
   try {
-    const cached = await getCache("messmate:plan:list");
-    if (cached) return res.json(cached);
-
-    const { rows } = await query(`SELECT * FROM plans WHERE is_active = TRUE ORDER BY price_per_month DESC`);
-    const result = rows.map((p) => ({
-      planId: p.plan_id, label: p.label, meals: p.meals, pricePerMonth: p.price_per_month, durationMonths: p.duration_months, isActive: p.is_active, dietType: p.diet_type,
-    }));
-    await setCache("messmate:plan:list", result, 1800); // 30 min
+    const result = await getActivePlans();
+    res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
     res.json(result);
   } catch (e) { next(e); }
 });
@@ -146,12 +149,8 @@ router.get("/plans", async (_req, res, next) => {
 // --- Meal windows (Public) ---
 router.get("/windows", async (_req, res, next) => {
   try {
-    const cached = await getCache("messmate:window:list");
-    if (cached) return res.json(cached);
-
-    const { rows } = await query(`SELECT * FROM meal_windows WHERE is_active = TRUE ORDER BY start_time ASC`);
-    const result = rows.map((w) => ({ meal: w.meal, startTime: w.start_time, endTime: w.end_time, isActive: w.is_active, guestPrice: w.guest_price }));
-    await setCache("messmate:window:list", result, 1800); // 30 min
+    const result = await getActiveWindows();
+    res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
     res.json(result);
   } catch (e) { next(e); }
 });
@@ -159,18 +158,8 @@ router.get("/windows", async (_req, res, next) => {
 // --- Brand Config (Public) ---
 router.get("/brand", async (_req, res, next) => {
   try {
-    const cached = await getCache("messmate:brand:config");
-    if (cached) return res.json(cached);
-
-    const { rows } = await query(`SELECT value FROM system_settings WHERE key = 'brand_config'`);
-    const result = rows[0]?.value || {
-      contactNumber: "",
-      address: "",
-      openingHours: "",
-      facebookUrl: "",
-      instagramUrl: ""
-    };
-    await setCache("messmate:brand:config", result, 3600); // 1 hour
+    const result = await getBrandConfig();
+    res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
     res.json(result);
   } catch (e) { next(e); }
 });
@@ -191,7 +180,7 @@ router.put("/brand", requireRole("admin"), async (req, res, next) => {
       [JSON.stringify(config)]
     );
     
-    await delCache("messmate:brand:config");
+    await invalidateBrandCache();
     res.json(config);
   } catch (e) { next(e); }
 });
@@ -205,7 +194,7 @@ router.post("/plans", requireRole("admin"), planCreateSchema, async (req, res, n
       [planId, label, meals, pricePerMonth, durationMonths, isActive, dietType]
     );
     
-    await delCache(["messmate:plan:list", `messmate:plan:${planId}`]);
+    await invalidatePlansCache(planId);
     
     const p = rows[0];
     res.status(201).json({ planId: p.plan_id, label: p.label, meals: p.meals, pricePerMonth: p.price_per_month, durationMonths: p.duration_months, isActive: p.is_active, dietType: p.diet_type });
@@ -228,7 +217,7 @@ router.put("/plans/:planId", requireRole("admin"), planUpdateSchema, async (req,
     );
     if (!rows[0]) return res.status(404).json({ error: "Not found" });
     
-    await delCache(["messmate:plan:list", `messmate:plan:${req.params.planId}`]);
+    await invalidatePlansCache(req.params.planId);
     
     const p = rows[0];
     res.json({ planId: p.plan_id, label: p.label, meals: p.meals, pricePerMonth: p.price_per_month, durationMonths: p.duration_months, isActive: p.is_active, dietType: p.diet_type });
@@ -239,7 +228,7 @@ router.delete("/plans/:planId", requireRole("admin"), async (req, res, next) => 
   try {
     const { planId } = req.params;
     await query(`DELETE FROM plans WHERE plan_id = $1`, [planId]);
-    await delCache(["messmate:plan:list", `messmate:plan:${planId}`]);
+    await invalidatePlansCache(planId);
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
@@ -274,7 +263,7 @@ router.put("/windows/:meal", requireRole("admin"), windowUpdateSchema, async (re
     }
     const { rows } = await query(queryStr, params);
     
-    await delCache(["messmate:window:list", `messmate:window:${req.params.meal}`]);
+    await invalidateWindowsCache(req.params.meal);
     
     const w = rows[0];
     res.json({ meal: w.meal, startTime: w.start_time, endTime: w.end_time, isActive: w.is_active, guestPrice: w.guest_price });
@@ -343,7 +332,8 @@ router.post("/factory-reset", requireRole("admin"), async (req, res, next) => {
       `);
     });
     
-    // Clear entire Redis cache to prevent stale data
+    // Clear entire Redis + L1 RAM cache to prevent stale data
+    l1Clear();
     await flushCache();
     
     res.json({ ok: true, message: "Factory reset complete" });

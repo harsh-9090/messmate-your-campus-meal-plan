@@ -55,8 +55,7 @@ export function MealHistorySection({ memberId, wrappedData }: MealHistorySection
         limit: 50,
         ...(dateFilter ? { date: dateFilter } : {}),
       }),
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    staleTime: 60_000,
   });
 
   const usageQ = useQuery({

@@ -26,7 +26,8 @@ function AdminFeedbackPage() {
   const feedback = useQuery({
     queryKey: ["ratings-analytics"],
     queryFn: () => ratingsApi.getAnalytics(),
-    refetchInterval: 30_000, // auto-refresh every 30 seconds
+    refetchInterval: 300_000, // auto-refresh every 5 min
+    refetchIntervalInBackground: false,
   });
 
   const [filterRating, setFilterRating] = useState<number | "all">("all");

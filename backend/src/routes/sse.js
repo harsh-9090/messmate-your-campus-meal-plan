@@ -1,7 +1,7 @@
 import express from "express";
 import jwt from "jsonwebtoken";
 import { sseService } from "../services/sseService.js";
-import { isTokenBlacklisted } from "../db/redis.js";
+import { isAccessTokenRevokedLocal } from "../utils/l1Cache.js";
 
 const router = express.Router();
 
@@ -19,8 +19,7 @@ router.get("/", async (req, res) => {
     if (!user || !["admin", "staff"].includes(user.role)) {
       return res.status(403).json({ error: "Forbidden" });
     }
-    const blacklisted = await isTokenBlacklisted(token);
-    if (blacklisted) {
+    if (isAccessTokenRevokedLocal(token)) {
       return res.status(401).json({ error: "Token revoked" });
     }
     req.user = user;

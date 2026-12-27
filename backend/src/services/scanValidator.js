@@ -28,7 +28,7 @@ async function logScan({ memberId, memberName, meal, status, code, reason, scann
   // Invalidate scan logs caches
   const invalidateKeys = [
     `messmate:scan:log:${date}`,
-    ...(memberId ? [`messmate:scan:log:${date}:${memberId}`] : [])
+    ...(memberId ? [`messmate:scan:log:${date}:${memberId}`, `messmate:scan:log:recent:${memberId}`] : [])
   ];
   if (status === "denied") {
     invalidateKeys.push(`messmate:scan:denials:${date}`);
@@ -148,11 +148,13 @@ export async function validateAndRecord({ member, meal, scannedBy, deviceInfo })
 
   await logScan({ ...base, status: "allowed" });
   
-  // Invalidate usage and reports on allowed scan
+  // Invalidate usage, reports, wrapped stats, and unrated meals on allowed scan
   await delCache([
     `messmate:usage:${member.memberId}:${date}`,
     `messmate:usage:summary:${date}`,
-    `messmate:report:daily:${date}`
+    `messmate:report:daily:${date}`,
+    `messmate:member:${member.memberId}:wrapped`,
+    `messmate:ratings:status:${member.memberId}:${date}`,
   ]);
 
   const totalToday = sub.meals.length;

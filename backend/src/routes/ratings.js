@@ -3,74 +3,17 @@ import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { format, subDays } from "date-fns";
 import { sendPushToAdminsAndStaff } from "../services/pushNotificationService.js";
-import { getISTDate, toISTDateStr } from "../services/qrService.js";
+import { getISTDateStr, toISTDateStr } from "../services/qrService.js";
 import { getCache, setCache, delCache } from "../db/redis.js";
+import { getMemberUnratedMeals } from "../services/dataCacheService.js";
 
 const router = Router();
 router.use(verifyToken);
 
-const fmtDate = (d) => format(d, "yyyy-MM-dd");
-
 // GET /ratings/status -> Fetch eaten but unrated meals for today and yesterday
 router.get("/status", async (req, res, next) => {
   try {
-    const today = getISTDate();
-    const todayStr = fmtDate(today);
-    const yesterdayStr = fmtDate(subDays(today, 1));
-
-    // 1. Fetch member usage
-    const { rows: usageRows } = await query(
-      `SELECT date, used_breakfast, used_lunch, used_dinner FROM meal_usage 
-       WHERE member_id = $1 AND date BETWEEN $2::date AND $3::date`,
-      [req.user.sub, yesterdayStr, todayStr]
-    );
-
-    // 2. Fetch existing ratings
-    const { rows: ratingRows } = await query(
-      `SELECT DISTINCT date, meal FROM menu_item_ratings 
-       WHERE member_id = $1 AND date BETWEEN $2::date AND $3::date`,
-      [req.user.sub, yesterdayStr, todayStr]
-    );
-
-    // 3. Fetch menus
-    const { rows: menuRows } = await query(
-      `SELECT date, meal, items FROM menus 
-       WHERE date BETWEEN $1::date AND $2::date`,
-      [yesterdayStr, todayStr]
-    );
-
-    const ratedKeys = new Set(ratingRows.map(r => `${toISTDateStr(r.date)}:${r.meal}`));
-
-    const menusMap = {};
-    menuRows.forEach(r => {
-      menusMap[`${toISTDateStr(r.date)}:${r.meal}`] = r.items;
-    });
-
-    const unrated = [];
-
-    usageRows.forEach(row => {
-      const dStr = toISTDateStr(row.date);
-
-      const meals = [
-        { name: "Breakfast", eaten: row.used_breakfast },
-        { name: "Lunch", eaten: row.used_lunch },
-        { name: "Dinner", eaten: row.used_dinner }
-      ];
-
-      meals.forEach(m => {
-        if (m.eaten) {
-          const key = `${dStr}:${m.name}`;
-          if (!ratedKeys.has(key) && menusMap[key]) {
-            unrated.push({
-              date: dStr,
-              meal: m.name,
-              items: menusMap[key]
-            });
-          }
-        }
-      });
-    });
-
+    const unrated = await getMemberUnratedMeals(req.user.sub);
     res.json(unrated);
   } catch (e) { next(e); }
 });
@@ -119,7 +62,10 @@ router.post("/", async (req, res, next) => {
       }
     })();
 
-    await delCache("messmate:ratings:analytics");
+    await delCache([
+      "messmate:ratings:analytics",
+      `messmate:ratings:status:${req.user.sub}:${getISTDateStr()}`,
+    ]);
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

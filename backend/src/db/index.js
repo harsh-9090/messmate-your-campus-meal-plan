@@ -11,7 +11,7 @@ export const pool = new Pool({
   ...(process.env.DATABASE_URL
     ? { connectionString: process.env.DATABASE_URL, ssl }
     : { ssl }),
-  max: parseInt(process.env.PG_POOL_MAX || "10", 10),
+  max: parseInt(process.env.PG_POOL_MAX || "8", 10),
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
   keepAlive: true,
@@ -19,11 +19,13 @@ export const pool = new Pool({
 });
 
 pool.on("error", (err) => console.error("[pg] idle client error:", err));
-pool.on("connect", (client) => {
-  client.query("SET timezone = 'Asia/Kolkata'").catch((err) => {
-    console.error("[pg] Failed to set session timezone:", err);
+if (process.env.PG_SET_TIMEZONE !== "false") {
+  pool.on("connect", (client) => {
+    client.query("SET timezone = 'Asia/Kolkata'").catch((err) => {
+      console.error("[pg] Failed to set session timezone:", err);
+    });
   });
-});
+}
 
 export const query = (text, params) => pool.query(text, params);
 

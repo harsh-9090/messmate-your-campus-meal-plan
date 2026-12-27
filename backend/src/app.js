@@ -23,16 +23,21 @@ import guestPassRoutes from "./routes/guestPasses.js";
 import pushRoutes from "./routes/push.js";
 import sseRoutes from "./routes/sse.js";
 import renewalRoutes from "./routes/renewals.js";
+import bootstrapRoutes from "./routes/bootstrap.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 export const app = express();
 
 app.use(helmet());
-app.use(compression());
+app.use(compression({ threshold: 4096 }));
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") ?? "*", credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
-app.use(morgan("dev"));
+app.use(
+  process.env.NODE_ENV === "production"
+    ? morgan("tiny", { skip: (req, res) => req.path === "/health" || (req.method === "GET" && res.statusCode < 400) })
+    : morgan("dev")
+);
 
 app.get("/health", (_req, res) => res.json({ ok: true, service: "messmate-api", time: new Date().toISOString() }));
 
@@ -55,6 +60,7 @@ v1.use("/guest-passes", guestPassRoutes);
 v1.use("/push", pushRoutes);
 v1.use("/stream", sseRoutes);
 v1.use("/renewals", renewalRoutes);
+v1.use("/member", bootstrapRoutes);
 app.use("/api/v1", v1);
 
 app.use(errorHandler);

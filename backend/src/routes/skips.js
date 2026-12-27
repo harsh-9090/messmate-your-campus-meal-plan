@@ -4,6 +4,7 @@ import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { format, addDays } from "date-fns";
 import { getCache, setCache, delCache, delByPattern } from "../db/redis.js";
 import { getISTDate, toISTDateStr } from "../services/qrService.js";
+import { getMemberSkipsRange } from "../services/dataCacheService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -21,26 +22,8 @@ router.get("/", requireRole("member"), async (req, res, next) => {
     const start = startDate ? startDate : formatDate(istNow);
     const end = endDate ? endDate : formatDate(addDays(istNow, 7));
 
-    const { rows } = await query(
-      `SELECT id, skip_date, meal, created_at
-       FROM meal_skips
-       WHERE member_id = $1 AND skip_date BETWEEN $2 AND $3
-       ORDER BY skip_date ASC, CASE meal WHEN 'Breakfast' THEN 1 WHEN 'Lunch' THEN 2 WHEN 'Dinner' THEN 3 END`,
-      [memberId, start, end]
-    );
-
-    res.json(rows.map(r => {
-      let dStr = r.skip_date;
-      if (dStr instanceof Date) {
-        dStr = formatDate(dStr);
-      }
-      return {
-        id: r.id,
-        date: dStr,
-        meal: r.meal,
-        createdAt: r.created_at
-      };
-    }));
+    const result = await getMemberSkipsRange(memberId, start, end);
+    res.json(result);
   } catch (e) {
     next(e);
   }
@@ -116,7 +99,7 @@ router.post("/toggle", requireRole("member"), async (req, res, next) => {
       `messmate:usage:summary:${date}`,
       `messmate:report:daily:${date}`
     ]);
-    await delByPattern("headcount");
+    await Promise.all([delByPattern(`skips:${memberId}`), delByPattern("headcount")]);
 
     res.json({ ok: true, date, meal, skipped: skip });
   } catch (e) {
@@ -215,7 +198,7 @@ router.post("/vacation", requireRole("member"), async (req, res, next) => {
       );
     }
     await delCache(cacheKeys);
-    await delByPattern("headcount");
+    await Promise.all([delByPattern(`skips:${memberId}`), delByPattern("headcount")]);
 
     res.json({ ok: true, message: cancel ? "Vacation canceled" : "Vacation confirmed" });
   } catch (e) {

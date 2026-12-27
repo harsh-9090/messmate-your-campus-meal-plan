@@ -89,8 +89,7 @@ function AdminDashboard() {
   const summaryQ = useQuery({
     queryKey: ["usage", "summary"],
     queryFn: () => usageApi.summaryToday(),
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    staleTime: 60_000,
   });
   const expiringQ = useQuery({
     queryKey: ["reports", "expiring", 3],
@@ -99,13 +98,13 @@ function AdminDashboard() {
   const statsQ = useQuery({
     queryKey: ["reports", "daily-stats"],
     queryFn: () => reportsApi.getDailyStats(),
-    refetchInterval: 60_000,
+    refetchInterval: 300_000,
     refetchIntervalInBackground: false,
   });
   const pendingQ = useQuery({
     queryKey: ["admin-pending-renewals-count"],
     queryFn: () => renewalsApi.getPendingCount(),
-    refetchInterval: 60_000,
+    refetchInterval: 300_000,
     refetchIntervalInBackground: false,
   });
   const plansQ = useQuery({ queryKey: ["plans"], queryFn: () => configApi.listPlans() });

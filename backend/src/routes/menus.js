@@ -2,7 +2,7 @@ import { Router } from "express";
 import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { toISTDateStr } from "../services/qrService.js";
-import { getCache, setCache, delByPattern } from "../db/redis.js";
+import { getMenus, invalidateMenusCache } from "../services/dataCacheService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -11,36 +11,7 @@ router.use(verifyToken);
 router.get("/", async (req, res, next) => {
   try {
     const { date, startDate, endDate } = req.query;
-    const cacheKey = `messmate:menus:${date || `${startDate || "all"}:${endDate || "all"}`}`;
-    const cached = await getCache(cacheKey);
-    if (cached) return res.json(cached);
-    
-    let sql = "SELECT * FROM menus";
-    const params = [];
-    
-    if (date) {
-      params.push(date);
-      sql += ` WHERE date = $${params.length}`;
-    } else if (startDate && endDate) {
-      params.push(startDate, endDate);
-      sql += ` WHERE date BETWEEN $1 AND $2`;
-    }
-    
-    sql += " ORDER BY date ASC, CASE meal WHEN 'Breakfast' THEN 1 WHEN 'Lunch' THEN 2 WHEN 'Dinner' THEN 3 END";
-    
-    const { rows } = await query(sql, params);
-    
-    const result = rows.map(r => ({
-      id: r.id,
-      date: toISTDateStr(r.date),
-      meal: r.meal,
-      dietType: r.diet_type,
-      items: r.items,
-      notes: r.notes || "",
-      createdAt: r.created_at,
-      updatedAt: r.updated_at
-    }));
-    await setCache(cacheKey, result, 1800, "menus"); // 30 min, tracked in group
+    const result = await getMenus({ date, startDate, endDate });
     res.json(result);
   } catch (e) { next(e); }
 });
@@ -66,7 +37,7 @@ router.post("/", requireRole("admin"), async (req, res, next) => {
       RETURNING *
     `, [date, meal, dietType, items, notes]);
     
-    await delByPattern("menus");
+    await invalidateMenusCache();
     const r = rows[0];
     res.json({
       id: r.id,
@@ -89,7 +60,7 @@ router.delete("/:id", requireRole("admin"), async (req, res, next) => {
     if (rowCount === 0) {
       return res.status(404).json({ error: "Menu not found" });
     }
-    await delByPattern("menus");
+    await invalidateMenusCache();
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

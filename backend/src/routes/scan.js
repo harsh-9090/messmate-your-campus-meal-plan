@@ -8,24 +8,14 @@ import { query, rowToMember, stripPassword, withTx } from "../db/index.js";
 import { validateAndRecord } from "../services/scanValidator.js";
 
 import { getCache, setCache, delCache } from "../db/redis.js";
+import { getHolidaysForDate } from "../services/dataCacheService.js";
 import { sseService } from "../services/sseService.js";
 
 const router = Router();
 router.use(verifyToken);
 
 async function getBlockedHolidayReason(todayStr, meal) {
-  const cacheKey = `messmate:holidays:${todayStr}`;
-  let holidays = await getCache(cacheKey);
-  if (!holidays) {
-    const { rows } = await query(
-      `SELECT content, block_breakfast, block_lunch, block_dinner
-       FROM dashboard_notifications
-       WHERE type = 'holiday' AND holiday_date = $1 AND is_active = TRUE`,
-      [todayStr]
-    );
-    holidays = rows;
-    await setCache(cacheKey, holidays, 600); // 10 min
-  }
+  const holidays = await getHolidaysForDate(todayStr);
   const match = holidays.find((h) =>
     (meal === "Breakfast" && h.block_breakfast) ||
     (meal === "Lunch" && h.block_lunch) ||
@@ -389,9 +379,16 @@ router.post("/bulk-sync", requireRole("staff", "admin"), async (req, res, next) 
       await delCache([
         `messmate:scan:log:${dateStr}`,
         `messmate:scan:log:${dateStr}:${memberId}`,
+        `messmate:scan:log:recent:${memberId}`,
         `messmate:usage:${memberId}:${dateStr}`,
         `messmate:usage:summary:${dateStr}`,
         `messmate:report:daily:${dateStr}`,
+        ...(status === "allowed"
+          ? [
+              `messmate:member:${memberId}:wrapped`,
+              `messmate:ratings:status:${memberId}:${dateStr}`,
+            ]
+          : []),
         ...(status === "denied" ? [`messmate:scan:denials:${dateStr}`] : [])
       ]);
 
@@ -410,14 +407,21 @@ router.get("/logs", async (req, res, next) => {
   try {
     const { date, memberId, status, code, limit = 100, page = 1 } = req.query;
     
-    // Only cache simple requests (first page, no filters other than date and memberId)
-    const isCacheable = parseInt(page, 10) === 1 && parseInt(limit, 10) === 100 && !status && !code && date;
+    // Cache first-page simple requests AND student home's recent-14 logs query
+    const parsedPage = parseInt(page, 10) || 1;
+    const parsedLimit = parseInt(limit, 10) || 100;
+    const isCacheableDate = parsedPage === 1 && parsedLimit === 100 && !status && !code && date;
+    const isCacheableMemberRecent =
+      req.user.role === "member" && parsedPage === 1 && parsedLimit === 14 && !date && !status && !code;
     let cacheKey = null;
-    if (isCacheable) {
+    if (isCacheableDate) {
       if (req.user.role === "member") cacheKey = `messmate:scan:log:${date}:${req.user.sub}`;
       else if (memberId) cacheKey = `messmate:scan:log:${date}:${memberId}`;
       else cacheKey = `messmate:scan:log:${date}`;
-      
+    } else if (isCacheableMemberRecent) {
+      cacheKey = `messmate:scan:log:recent:${req.user.sub}`;
+    }
+    if (cacheKey) {
       const cached = await getCache(cacheKey);
       if (cached) return res.json(cached);
     }
@@ -457,7 +461,7 @@ router.get("/logs", async (req, res, next) => {
       scannedBy: l.scanned_by ?? "",
     }));
     
-    if (isCacheable && cacheKey) {
+    if (cacheKey) {
       await setCache(cacheKey, result, 120); // 2 min
     }
     

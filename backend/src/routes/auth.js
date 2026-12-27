@@ -4,8 +4,9 @@ import jwt from "jsonwebtoken";
 import { body, validationResult } from "express-validator";
 import { query, rowToMember, stripPassword, withTx } from "../db/index.js";
 import { nextMemberId } from "../services/memberIdService.js";
-import { authLimiter } from "../middleware/rateLimiter.js";
+import { authLimiter, authIpCeilingLimiter } from "../middleware/rateLimiter.js";
 import { verifyToken } from "../middleware/authMiddleware.js";
+import { revokeAccessTokenLocal } from "../utils/l1Cache.js";
 import { delByPattern, invalidateReportCaches, blacklistToken, isTokenBlacklisted, getCache, setCache, delCache, incrementAttempts, setCooldown, checkCooldown } from "../db/redis.js";
 import { addDays, format, parseISO } from "date-fns";
 import { getISTDateStr, toISTDateStr } from "../services/qrService.js";
@@ -29,17 +30,18 @@ const signRefresh = (m) => jwt.sign(
 );
 
 async function findUser(identifier, { activeOnly = true } = {}) {
-  // Try matching member_id (uppercase), email, or mobile
+  const val = typeof identifier === "string" ? identifier.trim() : identifier;
   const { rows } = await query(
     `SELECT * FROM members 
-     WHERE (member_id = $1 OR email = $1 OR mobile = $1) 
+     WHERE (member_id = UPPER($1) OR LOWER(email) = LOWER($1) OR mobile = $1) 
      ${activeOnly ? "AND is_active = TRUE" : ""}`,
-    [identifier]
+    [val]
   );
   return rows[0] ? rowToMember(rows[0]) : null;
 }
 
 router.post("/login",
+  authIpCeilingLimiter,
   authLimiter,
   body("memberId").isString().trim().notEmpty(),
   body("password").isString().notEmpty(),
@@ -50,9 +52,7 @@ router.post("/login",
       if (!errs.isEmpty()) return res.status(400).json({ error: "Invalid input", details: errs.array() });
       const { memberId, password, rememberMe } = req.body;
       
-      // Try exact, then uppercase for member_id
-      let m = await findUser(memberId);
-      if (!m) m = await findUser(memberId.toUpperCase());
+      const m = await findUser(memberId);
       
       if (!m || !(await bcrypt.compare(password, m.passwordHash)))
         return res.status(401).json({ error: "Invalid credentials" });
@@ -184,7 +184,7 @@ router.post("/logout", async (req, res, next) => {
       }
     }
 
-    // Blacklist access token
+    // Revoke access token in-memory (avoids Redis lookup on every authenticated request)
     const auth = req.headers.authorization;
     if (auth?.startsWith("Bearer ")) {
       try {
@@ -193,11 +193,11 @@ router.post("/logout", async (req, res, next) => {
         if (decoded && decoded.exp) {
           const ttl = decoded.exp - Math.floor(Date.now() / 1000);
           if (ttl > 0) {
-            await blacklistToken(at, ttl);
+            revokeAccessTokenLocal(at, ttl);
           }
         }
       } catch (err) {
-        console.error("[AUTH] Error blacklisting access token on logout:", err.message);
+        console.error("[AUTH] Error revoking access token on logout:", err.message);
       }
     }
 
@@ -222,6 +222,7 @@ router.get("/me", verifyToken, async (req, res) => {
 });
 
 router.post("/forgot-password",
+  authIpCeilingLimiter,
   authLimiter,
   body("memberId").isString().trim().notEmpty(),
   async (req, res, next) => {
@@ -231,8 +232,7 @@ router.post("/forgot-password",
       const { memberId } = req.body;
 
       // Try finding the user
-      let m = await findUser(memberId);
-      if (!m) m = await findUser(memberId.toUpperCase());
+      const m = await findUser(memberId);
 
       // If user not found, return a specific error message
       if (!m) {

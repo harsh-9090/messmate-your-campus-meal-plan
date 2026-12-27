@@ -88,7 +88,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { data } = useQuery({
     queryKey: ["admin-pending-renewals-count"],
     queryFn: () => renewalsApi.getPendingCount(),
-    refetchInterval: 60000,
+    refetchInterval: 300_000,
+    refetchIntervalInBackground: false,
   });
   useEffect(() => {
     const media = window.matchMedia(desktopQuery);

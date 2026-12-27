@@ -2,8 +2,8 @@ import { Router } from "express";
 import { query } from "../db/index.js";
 import { verifyToken, requireRole } from "../middleware/authMiddleware.js";
 import { sendPushToAllMembers } from "../services/pushNotificationService.js";
-import { toISTDateStr, getISTDateStr } from "../services/qrService.js";
-import { getCache, setCache, delCache } from "../db/redis.js";
+import { toISTDateStr } from "../services/qrService.js";
+import { getActiveNotifications, invalidateNotificationsAndHolidaysCache } from "../services/dataCacheService.js";
 
 const router = Router();
 router.use(verifyToken);
@@ -13,34 +13,7 @@ const formatSqlDate = (d) => toISTDateStr(d);
 // GET /notifications -> list currently active notifications for dashboard banner display
 router.get("/", async (req, res, next) => {
   try {
-    const cacheKey = "messmate:notifications:active";
-    const cached = await getCache(cacheKey);
-    if (cached) return res.json(cached);
-
-    const { rows } = await query(
-      `SELECT id, title, content, type, holiday_date, start_time, end_time, is_active,
-              block_breakfast, block_lunch, block_dinner, created_at, updated_at
-       FROM dashboard_notifications
-       WHERE is_active = TRUE
-         AND NOW() BETWEEN start_time AND end_time
-       ORDER BY start_time ASC`
-    );
-    const result = rows.map(r => ({
-      id: r.id,
-      title: r.title,
-      content: r.content,
-      type: r.type,
-      holidayDate: r.holiday_date ? formatSqlDate(r.holiday_date) : null,
-      startTime: r.start_time,
-      endTime: r.end_time,
-      isActive: r.is_active,
-      blockBreakfast: r.block_breakfast,
-      blockLunch: r.block_lunch,
-      blockDinner: r.block_dinner,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at
-    }));
-    await setCache(cacheKey, result, 300); // 5 min
+    const result = await getActiveNotifications();
     res.json(result);
   } catch (e) { next(e); }
 });
@@ -119,11 +92,9 @@ router.post("/", requireRole("admin"), async (req, res, next) => {
 
     const r = rows[0];
 
-    await delCache([
-      "messmate:notifications:active",
-      `messmate:holidays:${getISTDateStr()}`,
-      ...(r.holiday_date ? [`messmate:holidays:${formatSqlDate(r.holiday_date)}`] : []),
-    ]);
+    await invalidateNotificationsAndHolidaysCache(
+      r.holiday_date ? [formatSqlDate(r.holiday_date)] : []
+    );
 
     // Trigger push notification if notice is active and is a general/holiday notice
     if (isActive) {
@@ -210,11 +181,9 @@ router.put("/:id", requireRole("admin"), async (req, res, next) => {
 
     const r = rows[0];
 
-    await delCache([
-      "messmate:notifications:active",
-      `messmate:holidays:${getISTDateStr()}`,
-      ...(r.holiday_date ? [`messmate:holidays:${formatSqlDate(r.holiday_date)}`] : []),
-    ]);
+    await invalidateNotificationsAndHolidaysCache(
+      r.holiday_date ? [formatSqlDate(r.holiday_date)] : []
+    );
     res.json({
       id: r.id,
       title: r.title,
@@ -240,11 +209,7 @@ router.delete("/:id", requireRole("admin"), async (req, res, next) => {
     const { rows: deletedRows, rowCount } = await query(`DELETE FROM dashboard_notifications WHERE id = $1 RETURNING holiday_date`, [id]);
     if (rowCount === 0) return res.status(404).json({ error: "Notification not found" });
     const hDate = deletedRows[0]?.holiday_date;
-    await delCache([
-      "messmate:notifications:active",
-      `messmate:holidays:${getISTDateStr()}`,
-      ...(hDate ? [`messmate:holidays:${formatSqlDate(hDate)}`] : []),
-    ]);
+    await invalidateNotificationsAndHolidaysCache(hDate ? [formatSqlDate(hDate)] : []);
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

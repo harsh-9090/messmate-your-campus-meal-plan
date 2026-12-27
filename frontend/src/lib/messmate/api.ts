@@ -28,6 +28,29 @@ const BASE_URL =
 let getToken: () => string | null = () => null;
 let setToken: (token: string) => void = () => {};
 let onUnauthorized: () => void = () => {};
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const refreshRes = await fetch(`${BASE_URL}/auth/refresh`, {
+          method: "POST",
+          credentials: "include",
+        });
+        if (!refreshRes.ok) return null;
+        const { accessToken } = await refreshRes.json();
+        setToken(accessToken);
+        return accessToken as string;
+      } catch {
+        return null;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
 export function configureApi(opts: {
   getToken: () => string | null;
   setToken: (token: string) => void;
@@ -80,21 +103,12 @@ async function request<T>(
     throw new ApiError(`Cannot reach API at ${BASE_URL}. Is the backend running?`, 0);
   }
 
-  // Silent token refresh on 401 (only once to avoid infinite loop)
+  // Deduplicated silent token refresh on 401 (prevents concurrent refresh storms)
   if (res.status === 401 && auth && !_retry) {
-    try {
-      const refreshRes = await fetch(`${BASE_URL}/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (refreshRes.ok) {
-        const { accessToken } = await refreshRes.json();
-        setToken(accessToken);
-        // Retry the original request with the new token
-        return request<T>(path, { ...init, _retry: true });
-      }
-    } catch {}
-    // Refresh failed - log out
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return request<T>(path, { ...init, _retry: true });
+    }
     onUnauthorized();
   }
 
@@ -542,6 +556,36 @@ export const pushApi = {
       method: "POST",
       body: JSON.stringify({ endpoint }),
     }),
+};
+
+// ---------- Member Bootstrap ----------
+export interface MemberBootstrapResponse {
+  date: string;
+  member: Member;
+  windows: MealWindow[];
+  brandConfig: BrandConfig;
+  menus: Menu[];
+  notifications: DashboardNotification[];
+  skips: MealSkip[];
+  recentLogs: ScanLog[];
+  unratedMeals: UnratedMeal[];
+  pendingRenewal: RenewalRequest | null;
+  wrapped: { totalMeals: number; favoriteMeal: string; savings: number; uniqueDays: number };
+  qr: {
+    status: number;
+    data?: {
+      tokens: Record<string, string>;
+      blockedMeals: string[];
+      skippedMeals: string[];
+      holidayReason: string;
+      date: string;
+    };
+    error?: { error?: string; reason?: string };
+  } | null;
+}
+
+export const memberBootstrapApi = {
+  get: () => request<MemberBootstrapResponse>("/member/bootstrap"),
 };
 
 // ---------- Renewal Requests ----------
