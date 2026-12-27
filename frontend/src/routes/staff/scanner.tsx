@@ -1,3 +1,4 @@
+import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,7 +38,7 @@ import { ThemeToggle } from "@/components/messmate/ThemeToggle";
 import { GhostLoader } from "@/components/messmate/GhostLoader";
 import { offlineSync } from "@/lib/messmate/offlineSync";
 import { useSSE } from "@/lib/messmate/useSSE";
-import { AdminSidebar, MobileAdminNav, MobileBottomNav } from "@/components/messmate/AdminSidebar";
+import { AdminShell } from "@/components/admin/AdminShell";
 
 export const Route = createFileRoute("/staff/scanner")({
   head: () => ({
@@ -109,8 +110,10 @@ function ScannerPage() {
       }
       await offlineSync.downloadSyncData();
       toast.success("Scanner data synced successfully!");
-    } catch (e: any) {
-      toast.error(e.message || "Failed to sync data. Are you online?");
+    } catch (e) {
+      toast.error(
+        e instanceof Error && e.message ? e.message : "Failed to sync data. Are you online?",
+      );
     } finally {
       setIsSyncing(false);
     }
@@ -125,7 +128,7 @@ function ScannerPage() {
       try {
         await offlineSync.uploadOfflineLogs();
         await offlineSync.downloadSyncData();
-      } catch(e) {
+      } catch (e) {
         console.error("Auto sync failed", e);
       } finally {
         setIsAutoSyncing(false);
@@ -140,7 +143,7 @@ function ScannerPage() {
 
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
-    
+
     // Auto download on load if online
     if (navigator.onLine) {
       offlineSync.downloadSyncData().catch(() => {});
@@ -160,12 +163,12 @@ function ScannerPage() {
       try {
         const res = await scanApi.validate(qrToken, meal);
         return res;
-      } catch (e: any) {
-        const msg = e.message || e.name || "";
+      } catch (e) {
+        const msg = e instanceof Error ? e.message || e.name : "";
         if (
-          msg.includes("fetch") || 
-          msg.includes("NetworkError") || 
-          msg.includes("Cannot reach API") || 
+          msg.includes("fetch") ||
+          msg.includes("NetworkError") ||
+          msg.includes("Cannot reach API") ||
           msg.includes("Timeout") ||
           msg.includes("Abort")
         ) {
@@ -180,7 +183,7 @@ function ScannerPage() {
       refreshPendingCount();
       if (isOnline) qc.invalidateQueries({ queryKey: ["scanner-logs"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Scan failed"),
+    onError: (e) => toast.error(e?.message ?? "Scan failed"),
   });
 
   const handleLookup = async (e: React.FormEvent) => {
@@ -192,8 +195,12 @@ function ScannerPage() {
       const data = await scanApi.lookup(searchVal);
       setLookupMember(data);
       toast.success("Member found!");
-    } catch (err: any) {
-      toast.error(err.message || "No active member found with this ID or contact number");
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : "No active member found with this ID or contact number",
+      );
     } finally {
       setIsSearching(false);
     }
@@ -207,7 +214,7 @@ function ScannerPage() {
       setSearchVal("");
       qc.invalidateQueries({ queryKey: ["scanner-logs"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Manual check-in failed"),
+    onError: (e) => toast.error(e?.message ?? "Manual check-in failed"),
   });
 
   const handleDetect = useCallback(
@@ -216,7 +223,9 @@ function ScannerPage() {
 
       // Haptics & Sound feedback on instant capture
       try {
-        const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+        const AC =
+          window.AudioContext ||
+          (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (AC) {
           const ctx = new AC();
           const o = ctx.createOscillator();
@@ -231,7 +240,9 @@ function ScannerPage() {
           o.start();
           o.stop(ctx.currentTime + 0.08);
         }
-      } catch {}
+      } catch {
+        // Audio feedback is optional when browser playback is restricted.
+      }
       if (navigator.vibrate) {
         navigator.vibrate(25);
       }
@@ -255,7 +266,8 @@ function ScannerPage() {
 
   useEffect(() => {
     if (!_hasHydrated) return;
-    if (!authUser || (authUser.role !== "staff" && authUser.role !== "admin")) navigate({ to: "/login" });
+    if (!authUser || (authUser.role !== "staff" && authUser.role !== "admin"))
+      navigate({ to: "/login" });
   }, [_hasHydrated, authUser, navigate]);
 
   if (!_hasHydrated || !authUser) return null;
@@ -272,7 +284,12 @@ function ScannerPage() {
   if (result) return <ScanResultScreen result={result} onNext={handleNext} onRetry={handleRetry} />;
 
   const content = (
-    <div className={cn("bg-background pb-12", authUser.role === "admin" ? "min-w-0 flex-1" : "min-h-screen")}>
+    <div
+      className={cn(
+        "bg-background pb-12",
+        authUser.role === "admin" ? "min-w-0 flex-1" : "min-h-screen",
+      )}
+    >
       {authUser.role !== "admin" ? (
         <header className="sticky top-0 z-10 border-b bg-sidebar text-sidebar-foreground shadow-sm">
           <div className="mx-auto flex max-w-xl md:max-w-5xl items-center justify-between px-4 py-3">
@@ -316,56 +333,55 @@ function ScannerPage() {
             </div>
           </div>
         </header>
-      ) : (
-        /* Admin View: Compact shift status bar without duplicate logo, user name, theme toggle, or logout */
-        <div className="border-b bg-sidebar/50 backdrop-blur-sm text-sidebar-foreground px-4 py-2.5">
-          <div className="mx-auto flex max-w-xl md:max-w-5xl items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ScanLine className="h-4 w-4 text-primary" />
-              <span className="font-display text-xs md:text-sm font-bold">Live Scan Session</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className="border-success/40 bg-success/10 text-success font-bold text-xs"
-              >
-                <CheckCircle2 className="mr-1 h-3 w-3" /> {allowedCount} Allowed
-              </Badge>
-              <Badge
-                variant="outline"
-                className="border-destructive/40 bg-destructive/10 text-destructive font-bold text-xs"
-              >
-                <XCircle className="mr-1 h-3 w-3" /> {deniedCount} Denied
-              </Badge>
-            </div>
-          </div>
-        </div>
-      )}
+      ) : null}
 
       {/* Sync Status Banner */}
       {(!isOnline || pendingSyncCount > 0) && (
-        <div className={cn(
-          "w-full px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2",
-          !isOnline ? "bg-warning/20 text-warning-foreground border-b border-warning/30" : "bg-primary/10 text-primary border-b border-primary/20"
-        )}>
+        <div
+          className={cn(
+            "w-full px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2",
+            !isOnline
+              ? "bg-warning/20 text-warning-foreground border-b border-warning/30"
+              : "bg-primary/10 text-primary border-b border-primary/20",
+          )}
+        >
           {!isOnline ? (
-            <><AlertTriangle className="h-3.5 w-3.5" /> Offline Mode Active - Scanning securely via local database.</>
-          ) : (isAutoSyncing || isSyncing) ? (
-            <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading pending offline scans to server...</>
+            <>
+              <AlertTriangle className="h-3.5 w-3.5" /> Offline Mode Active - Scanning securely via
+              local database.
+            </>
+          ) : isAutoSyncing || isSyncing ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading pending offline scans to
+              server...
+            </>
           ) : (
-            <><AlertTriangle className="h-3.5 w-3.5 text-warning" /> <span>Server connection unstable. Logs are queued locally.</span></>
+            <>
+              <AlertTriangle className="h-3.5 w-3.5 text-warning" />{" "}
+              <span>Server connection unstable. Logs are queued locally.</span>
+            </>
           )}
           {pendingSyncCount > 0 && (
-            <span className="ml-2 font-bold underline cursor-pointer" onClick={handleManualSync}>
+            <button
+              type="button"
+              className="ml-2 font-bold underline cursor-pointer"
+              onClick={handleManualSync}
+            >
               {pendingSyncCount} pending upload
-            </span>
+            </button>
           )}
         </div>
       )}
 
       {/* Tactile Mobile Tab Selector (Hidden on md and up) */}
-      <div className={cn("md:hidden flex border-b bg-background sticky z-10 p-1 bg-slate-50 dark:bg-slate-900 border-b", authUser.role === "admin" ? "top-0" : "top-[61px]")}>
+      <div
+        className={cn(
+          "md:hidden flex border-b bg-background sticky z-10 p-1 bg-slate-50 dark:bg-slate-900 border-b",
+          authUser.role === "admin" ? "top-[var(--admin-toolbar-height)]" : "top-[61px]",
+        )}
+      >
         <button
+          aria-pressed={activeTab === "scan"}
           onClick={() => setActiveTab("scan")}
           className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition-all rounded-lg cursor-pointer ${
             activeTab === "scan"
@@ -376,6 +392,7 @@ function ScannerPage() {
           <ScanLine className="h-4 w-4" /> Live Scan
         </button>
         <button
+          aria-pressed={activeTab === "shift"}
           onClick={() => setActiveTab("shift")}
           className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold transition-all rounded-lg cursor-pointer ${
             activeTab === "shift"
@@ -505,7 +522,7 @@ function ScannerPage() {
                 Manual Member Lookup
               </div>
             </div>
-            
+
             <form onSubmit={handleLookup} className="flex gap-2">
               <Input
                 placeholder="Enter Student ID (e.g. MK001) or Mobile..."
@@ -514,7 +531,12 @@ function ScannerPage() {
                 disabled={isSearching || manualScanM.isPending}
                 className="flex-1 text-base md:text-xs"
               />
-              <Button type="submit" disabled={isSearching || manualScanM.isPending || !searchVal.trim()} size="sm" className="cursor-pointer">
+              <Button
+                type="submit"
+                disabled={isSearching || manualScanM.isPending || !searchVal.trim()}
+                size="sm"
+                className="cursor-pointer"
+              >
                 {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : "Lookup"}
               </Button>
             </form>
@@ -525,10 +547,17 @@ function ScannerPage() {
                   <div>
                     <h4 className="font-bold text-sm">{lookupMember.name}</h4>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      ID: {lookupMember.memberId} {lookupMember.mobile && `· 📞 ${lookupMember.mobile}`}
+                      ID: {lookupMember.memberId}{" "}
+                      {lookupMember.mobile && `· 📞 ${lookupMember.mobile}`}
                     </p>
                   </div>
-                  <Badge variant={lookupMember.isActive ? "default" : "destructive"} className={cn("text-[9px] font-bold", lookupMember.isActive ? "bg-success text-success-foreground" : "")}>
+                  <Badge
+                    variant={lookupMember.isActive ? "default" : "destructive"}
+                    className={cn(
+                      "text-[9px] font-bold",
+                      lookupMember.isActive ? "bg-success text-success-foreground" : "",
+                    )}
+                  >
                     {lookupMember.isActive ? "Active" : "Inactive"}
                   </Badge>
                 </div>
@@ -536,17 +565,28 @@ function ScannerPage() {
                 <div className="border-t border-b py-2 space-y-1 text-[11px]">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Current Plan:</span>
-                    <span className="font-semibold">{lookupMember.subscription?.planLabel || "No Plan"}</span>
+                    <span className="font-semibold">
+                      {lookupMember.subscription?.planLabel || "No Plan"}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Status:</span>
-                    <span className={cn("font-bold", lookupMember.subscription?.isPaid ? "text-success" : "text-destructive")}>
-                      {lookupMember.subscription?.isPaid ? "Paid" : `Payment Due (Grace Period / Outstanding ₹${lookupMember.subscription?.dueAmount})`}
+                    <span
+                      className={cn(
+                        "font-bold",
+                        lookupMember.subscription?.isPaid ? "text-success" : "text-destructive",
+                      )}
+                    >
+                      {lookupMember.subscription?.isPaid
+                        ? "Paid"
+                        : `Payment Due (Grace Period / Outstanding ₹${lookupMember.subscription?.dueAmount})`}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Covered Meals:</span>
-                    <span className="font-semibold">{(lookupMember.subscription?.meals || []).join(", ") || "None"}</span>
+                    <span className="font-semibold">
+                      {(lookupMember.subscription?.meals || []).join(", ") || "None"}
+                    </span>
                   </div>
                 </div>
 
@@ -654,7 +694,13 @@ function ScannerPage() {
                   >
                     <div>
                       <div className="font-bold">{l.memberName}</div>
-                      <div className="text-[10px] opacity-80 mt-0.5">
+                      <div
+                        className={
+                          authUser.role === "admin"
+                            ? "text-xs text-muted-foreground mt-0.5"
+                            : "text-[10px] opacity-80 mt-0.5"
+                        }
+                      >
                         {l.meal} · {formatTimestamp(l.timestamp).split(",")[1]?.trim() ?? ""}
                       </div>
                       {l.status === "denied" && (
@@ -682,14 +728,22 @@ function ScannerPage() {
 
   if (authUser.role === "admin") {
     return (
-      <div className="flex min-h-screen w-full flex-col md:flex-row">
-        <MobileAdminNav />
-        <AdminSidebar />
-        <div className="min-w-0 flex-1 pb-24 md:pb-0">
+      <AdminShell>
+        <ModulePage
+          title="QR Scanner"
+          description="Validate dining access and review this shift’s checks."
+          actions={
+            <ModuleRead query={logsQ} label="Shift totals">
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary">Allowed today · {allowedCount}</Badge>
+                <Badge variant="outline">Denied today · {deniedCount}</Badge>
+              </div>
+            </ModuleRead>
+          }
+        >
           {content}
-        </div>
-        <MobileBottomNav />
-      </div>
+        </ModulePage>
+      </AdminShell>
     );
   }
 
@@ -707,7 +761,7 @@ function CameraScanner({
   onError: (msg: string) => void;
 }) {
   const containerId = "qr-camera-region";
-  const scannerRef = useRef<any>(null);
+  const scannerRef = useRef<import("html5-qrcode").Html5Qrcode | null>(null);
   const lastRef = useRef<{ token: string; at: number } | null>(null);
   const pausedRef = useRef(paused);
   const onDetectRef = useRef(onDetect);
@@ -737,7 +791,7 @@ function CameraScanner({
           experimentalFeatures: {
             useBarCodeDetectorIfSupported: true,
           },
-        } as any);
+        });
         scannerRef.current = scanner;
 
         const handleSuccess = (decoded: string) => {
@@ -754,7 +808,10 @@ function CameraScanner({
         };
 
         const qrbox = (viewfinderWidth: number, viewfinderHeight: number) => {
-          const edge = Math.max(180, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72));
+          const edge = Math.max(
+            180,
+            Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72),
+          );
           return { width: edge, height: edge };
         };
 
@@ -785,29 +842,41 @@ function CameraScanner({
 
         // Ensure iOS Safari / standalone PWA <video> plays inline
         try {
-          const videoEl = document.querySelector(`#${containerId} video`) as HTMLVideoElement | null;
+          const videoEl = document.querySelector(
+            `#${containerId} video`,
+          ) as HTMLVideoElement | null;
           if (videoEl) {
             videoEl.setAttribute("playsinline", "true");
             videoEl.playsInline = true;
             videoEl.muted = true;
           }
-        } catch {}
+        } catch {
+          // The scanner can still run with the device’s playback defaults.
+        }
 
         // Request continuous autofocus on non-iOS devices (iOS WebKit rejects focusMode constraint)
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
         if (!isIOS) {
           try {
-            const track = (scanner as any).getRunningTrackCapabilities?.();
+            const track = scanner.getRunningTrackCapabilities?.() as
+              (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
             if (track?.focusMode && track.focusMode.includes("continuous")) {
               await scanner.applyVideoConstraints({
-                advanced: [{ focusMode: "continuous" } as any],
+                advanced: [
+                  { focusMode: "continuous" } as MediaTrackConstraintSet & { focusMode: string },
+                ],
               });
             }
-          } catch {}
+          } catch {
+            // Some cameras expose focus modes but reject constraints.
+          }
         }
-      } catch (e: any) {
+      } catch (e) {
         if (cancelled) return;
-        const msg = e?.message || "Unable to access camera. Check permissions.";
+        const msg =
+          e instanceof Error && e.message
+            ? e.message
+            : "Unable to access camera. Check permissions.";
         onErrorRef.current(msg);
       }
     })();
@@ -819,7 +888,9 @@ function CameraScanner({
           s.stop()
             .catch(() => {})
             .then(() => s.clear?.());
-        } catch {}
+        } catch {
+          // The camera may already have stopped during navigation.
+        }
         scannerRef.current = null;
       }
     };

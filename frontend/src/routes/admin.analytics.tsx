@@ -1,22 +1,22 @@
+import { ChartData } from "@/components/admin/ChartData";
+import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { membersApi, reportsApi, usageApi } from "@/lib/messmate/api";
+import { reportsApi, usageApi } from "@/lib/messmate/api";
 import { StatCard } from "@/components/messmate/StatCard";
 import { Card } from "@/components/ui/card";
+import { Users, CreditCard, AlertTriangle, IndianRupee, UtensilsCrossed } from "lucide-react";
+import { formatINR, formatDate } from "@/lib/messmate/dateHelpers";
 import {
-  Users,
-  CreditCard,
-  AlertTriangle,
-  IndianRupee,
-  UtensilsCrossed,
-} from "lucide-react";
-import {
-  daysRemaining,
-  formatINR,
-  formatDate,
-} from "@/lib/messmate/dateHelpers";
-import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, Cell, Legend, CartesianGrid } from "recharts";
-import { GhostLoader } from "@/components/messmate/GhostLoader";
+  BarChart,
+  Bar,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  CartesianGrid,
+} from "recharts";
 
 export const Route = createFileRoute("/admin/analytics")({
   head: () => ({ meta: [{ title: "Analytics - Mom's Kitchen Admin" }] }),
@@ -28,14 +28,14 @@ function AdminAnalytics() {
     queryKey: ["reports", "overview"],
     queryFn: () => reportsApi.overview(),
   });
-  
+
   const summaryQ = useQuery({
     queryKey: ["usage", "summary"],
     queryFn: () => usageApi.summaryToday(),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
-  
+
   const trendQ = useQuery({
     queryKey: ["reports", "daily-trend"],
     queryFn: () => reportsApi.getDailyTrend(7),
@@ -54,112 +54,152 @@ function AdminAnalytics() {
   const trendData = trendQ.data ?? [];
 
   const planChart = overview.byPlan.map((p) => ({ name: p.planLabel, value: p.count }));
-  const COLORS = [
-    "hsl(245 75% 60%)",
-    "hsl(150 60% 50%)",
-    "hsl(40 95% 60%)",
-    "hsl(0 75% 60%)",
-    "hsl(220 70% 60%)",
-    "hsl(290 60% 60%)",
-  ];
-
-  if (overviewQ.isLoading) {
-    return <GhostLoader size="fullscreen" />;
-  }
-
   return (
-    <div className="space-y-6 p-6 md:p-8 animate-in fade-in duration-300">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold">Member Analytics</h1>
-          <p className="text-sm text-muted-foreground">Historical metrics & plan distribution</p>
-        </div>
-      </header>
-
+    <ModulePage
+      title="Member Analytics"
+      description="Review membership, plan value and daily meal consumption."
+    >
+      <ModuleRead label="Member statistics" query={overviewQ} />
+      <ModuleRead label="Meals today" query={summaryQ} />
       <div className="space-y-4">
-        <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground/80 pl-1">
-          Overall Metrics
-        </h3>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
-          <StatCard icon={Users} label="Total Members" value={overview.totalMembers} accent="primary" />
-          <StatCard icon={CreditCard} label="Active Plans" value={overview.activePaid} accent="success" />
+        <div className="module-metrics">
+          <StatCard
+            icon={Users}
+            label="Total Members"
+            value={overviewQ.data ? overview.totalMembers : "—"}
+            accent="primary"
+          />
+          <StatCard
+            icon={CreditCard}
+            label="Active Plans"
+            value={overviewQ.data ? overview.activePaid : "—"}
+            accent="success"
+          />
           <StatCard
             icon={AlertTriangle}
             label="Expired"
-            value={overview.expired}
+            value={overviewQ.data ? overview.expired : "—"}
             accent="destructive"
           />
           <StatCard
             icon={UtensilsCrossed}
             label="Meals Today"
-            value={summary.total}
+            value={summaryQ.data ? summary.total : "—"}
             accent="primary"
-            hint={`${summary.Breakfast}B · ${summary.Lunch}L · ${summary.Dinner}D`}
+            hint={
+              summaryQ.data
+                ? `${summary.Breakfast} breakfast · ${summary.Lunch} lunch · ${summary.Dinner} dinner`
+                : undefined
+            }
           />
           <StatCard
             icon={IndianRupee}
-            label="Monthly Revenue"
-            value={formatINR(overview.activeRevenue)}
+            label="Active paid plan value"
+            value={overviewQ.data ? formatINR(overview.activeRevenue) : "—"}
             accent="success"
           />
         </div>
       </div>
 
-      <Card className="p-5">
-        <h3 className="mb-4 font-display text-lg font-bold">7-Day Meal Trend</h3>
-        <div className="h-72">
-          <ResponsiveContainer width="99%" height="100%">
-            <BarChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-              <XAxis 
-                dataKey="date" 
-                stroke="currentColor" 
-                fontSize={11} 
-                tickFormatter={(val) => formatDate(val).split(',')[0]} 
-              />
-              <YAxis stroke="currentColor" fontSize={11} allowDecimals={false} />
-              <Tooltip
-                contentStyle={{
-                  background: "var(--popover)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                }}
-                labelFormatter={(val) => formatDate(val)}
-              />
-              <Legend wrapperStyle={{ fontSize: '12px' }} />
-              <Bar dataKey="Breakfast" fill="hsl(40 95% 60%)" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Lunch" fill="hsl(150 60% 50%)" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Dinner" fill="hsl(245 75% 60%)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card className="p-5">
+          <h3 className="mb-4 font-display text-lg font-bold">7-Day Meal Trend</h3>
+          <ModuleRead query={trendQ} label="Meal trend">
+            {trendData.some((row) => row.Breakfast || row.Lunch || row.Dinner) ? (
+              <div className="h-72">
+                <ResponsiveContainer width="99%" height="100%">
+                  <BarChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                    <XAxis
+                      dataKey="date"
+                      stroke="currentColor"
+                      fontSize={11}
+                      tickFormatter={(val) => formatDate(val).split(",")[0]}
+                    />
+                    <YAxis stroke="currentColor" fontSize={11} allowDecimals={false} />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                      }}
+                      labelFormatter={(val) => formatDate(val)}
+                    />
+                    <Legend wrapperStyle={{ fontSize: "12px" }} />
+                    <Bar
+                      isAnimationActive={false}
+                      dataKey="Breakfast"
+                      fill="var(--module-series-2)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      isAnimationActive={false}
+                      dataKey="Lunch"
+                      fill="var(--module-series-1)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      isAnimationActive={false}
+                      dataKey="Dinner"
+                      fill="var(--module-series-3)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No meals recorded in the last seven days.
+              </p>
+            )}
+            <ChartData
+              label="daily meal counts"
+              columns={["Date", "Breakfast", "Lunch", "Dinner"]}
+              rows={trendData.map((row) => [
+                formatDate(row.date),
+                row.Breakfast,
+                row.Lunch,
+                row.Dinner,
+              ])}
+            />
+          </ModuleRead>
+        </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
           <h3 className="mb-4 font-display text-lg font-bold">Members by Plan</h3>
-          <div className="h-64">
-            <ResponsiveContainer width="99%" height="100%">
-              <BarChart data={planChart}>
-                <XAxis dataKey="name" stroke="currentColor" fontSize={11} />
-                <YAxis stroke="currentColor" fontSize={11} allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--popover)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 8,
-                  }}
-                />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]}>
-                  {planChart.map((_, i) => (
-                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ModuleRead query={overviewQ} label="Plan distribution">
+            {planChart.length > 0 && (
+              <div className="h-64">
+                <ResponsiveContainer width="99%" height="100%">
+                  <BarChart data={planChart}>
+                    <XAxis dataKey="name" stroke="currentColor" fontSize={11} />
+                    <YAxis stroke="currentColor" fontSize={11} allowDecimals={false} />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                      }}
+                    />
+                    <Bar
+                      isAnimationActive={false}
+                      dataKey="value"
+                      name="Members"
+                      fill="var(--module-series-1)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            <ChartData
+              label="plan counts"
+              columns={["Subscription plan", "Members"]}
+              rows={planChart.map((row) => [row.name, row.value])}
+            />
+          </ModuleRead>
         </Card>
       </div>
-    </div>
+    </ModulePage>
   );
 }

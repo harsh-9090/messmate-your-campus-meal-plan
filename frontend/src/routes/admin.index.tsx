@@ -1,54 +1,85 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { membersApi, configApi, reportsApi, usageApi, renewalsApi } from "@/lib/messmate/api";
-import { useAuth } from "@/lib/messmate/auth";
-import { StatCard } from "@/components/messmate/StatCard";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { ViewMemberDialog, RenewMemberDialog } from "@/components/messmate/MemberAdminDialogs";
-import type { Member } from "@/lib/messmate/types";
-import {
-  Users,
-  CreditCard,
-  AlertTriangle,
+  ArrowRight,
+  CalendarDays,
+  CircleUserRound,
+  Clock3,
   IndianRupee,
-  UtensilsCrossed,
-  RefreshCw,
-  UserPlus,
+  Moon,
   Repeat,
-  Clock,
-  Coins,
+  Sun,
+  Sunrise,
+  Users,
+  Utensils,
+  type LucideIcon,
 } from "lucide-react";
-import {
-  todayISO,
-  daysRemaining,
-  formatINR,
-  formatDate,
-  isWithinWindow,
-  formatTime12h,
-} from "@/lib/messmate/dateHelpers";
-import { PlanBadge } from "@/components/messmate/PlanBadge";
-import { toast } from "sonner";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { GhostLoader } from "@/components/messmate/GhostLoader";
+import { configApi, reportsApi, usageApi, renewalsApi } from "@/lib/messmate/api";
+import type { Member } from "@/lib/messmate/types";
+import { formatDate, formatINR, formatTime12h } from "@/lib/messmate/dateHelpers";
+import { ViewMemberDialog, RenewMemberDialog } from "@/components/messmate/MemberAdminDialogs";
+import { MealTrend } from "@/components/admin/overview/MealTrend";
+import { MembershipActivity } from "@/components/admin/overview/MembershipActivity";
+import { PushNotice } from "@/components/admin/overview/PushNotice";
+import { QueryStatus } from "@/components/admin/overview/QueryStatus";
+import "@/components/admin/overview/overview.css";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({ meta: [{ title: "Dashboard - Mom's Kitchen Admin" }] }),
   component: AdminDashboard,
 });
 
+const dateLabel = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const serviceClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Kolkata",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const kitchenDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const mealIcons = { Breakfast: Sunrise, Lunch: Sun, Dinner: Moon };
+
+function Metric({
+  icon: Icon,
+  label,
+  value,
+  children,
+  featured = false,
+  attention = false,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: number | string | undefined;
+  children: ReactNode;
+  featured?: boolean;
+  attention?: boolean;
+}) {
+  return (
+    <div className={featured ? "ov-metric ov-featured" : "ov-metric"} data-attention={attention}>
+      <h2>
+        <Icon size={18} aria-hidden="true" />
+        {label}
+      </h2>
+      <strong className="ov-value">{value ?? "—"}</strong>
+      <div className="ov-metric-foot">{children}</div>
+    </div>
+  );
+}
+
 function AdminDashboard() {
-  const navigate = useNavigate();
-  const isMobile = useIsMobile();
   const qc = useQueryClient();
   const overviewQ = useQuery({
     queryKey: ["reports", "overview"],
@@ -71,353 +102,256 @@ function AdminDashboard() {
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
-  const pendingCountQ = useQuery({
+  const pendingQ = useQuery({
     queryKey: ["admin-pending-renewals-count"],
     queryFn: () => renewalsApi.getPendingCount(),
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
-
-
-  const [viewingList, setViewingList] = useState<{ title: string; members: Member[] } | null>(null);
-
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      setNotificationPermission(Notification.permission);
-    }
-  }, []);
-  const [showPushBanner, setShowPushBanner] = useState(false);
-  const authUser = useAuth((s) => s.user);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window) || !authUser) return;
-    const isDismissed = localStorage.getItem(`messmate:dismiss-push-banner:${authUser.id}`);
-    if (Notification.permission === "default" && !isDismissed) {
-      setShowPushBanner(true);
-    }
-  }, [authUser]);
-
   const plansQ = useQuery({ queryKey: ["plans"], queryFn: () => configApi.listPlans() });
 
-  const [viewingMember, setViewingMember] = useState<Member | null>(null);
-  const [renewingMember, setRenewingMember] = useState<Member | null>(null);
-
-  const windows = windowsQ.data ?? [];
-  const summary = summaryQ.data ?? { Breakfast: 0, Lunch: 0, Dinner: 0, total: 0 };
-  const stats = statsQ.data ?? {
-    new_members: 0,
-    renewed_members: 0,
-    expired_members: 0,
-    collection: 0,
-    new_list: [],
-    renewed_list: [],
-    expired_list: [],
-  };
-  const expiringSoon = (expiringQ.data ?? []).sort(
-    (a, b) => daysRemaining(a.subscription.endDate) - daysRemaining(b.subscription.endDate),
-  );
-  const pendingCount = pendingCountQ.data?.count || 0;
-  const today = todayISO();
-
-  if (overviewQ.isLoading) {
-    return <GhostLoader size="fullscreen" />;
+  const [viewing, setViewing] = useState<Member | null>(null);
+  const [renewing, setRenewing] = useState<Member | null>(null);
+  const dialogOpener = useRef<HTMLButtonElement | null>(null);
+  function viewMember(member: Member, opener: HTMLButtonElement | null) {
+    dialogOpener.current = opener;
+    setViewing(member);
   }
-
+  function closeMemberDialog() {
+    setViewing(null);
+    setRenewing(null);
+    requestAnimationFrame(() => dialogOpener.current?.focus({ preventScroll: true }));
+  }
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const update = () => setNow(new Date());
+    const timer = window.setInterval(update, 30_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  const clock = serviceClock.format(now);
+  const overview = overviewQ.data,
+    summary = summaryQ.data,
+    stats = statsQ.data,
+    pending = pendingQ.data?.count;
+  const today = kitchenDay.format(now);
+  const expiring = expiringQ.data
+    ?.map((member) => {
+      // The API can serialize a database DATE as midnight in the kitchen's time zone.
+      const end = member.subscription.endDate;
+      const day = end.length === 10 ? end : kitchenDay.format(new Date(end));
+      return { member, day, left: (Date.parse(day) - Date.parse(today)) / 86_400_000 };
+    })
+    .sort((a, b) => a.left - b.left);
   return (
-    <div className="space-y-6 p-6 md:p-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">{formatDate(today)} · Live overview</p>
-        </div>
-        <Button asChild className="gap-2 shadow-sm font-semibold">
-          <Link to="/admin/members">
-            <Users className="h-4 w-4" />
-            <span>All Members</span>
-            {overviewQ.data?.totalMembers ? (
-              <span className="ml-0.5 rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs">
-                {overviewQ.data.totalMembers}
-              </span>
-            ) : null}
+    <div className="ov-dashboard">
+      <PageHeader
+        overview
+        title="Dashboard overview"
+        description={
+          <>
+            <CalendarDays size={15} aria-hidden="true" />
+            {dateLabel.format(now)} · IST
+          </>
+        }
+        actions={
+          <>
+            <Link className="ov-outline" to="/admin/reports">
+              View reports
+            </Link>
+            <Link className="ov-primary" to="/admin/members">
+              <Users size={16} />
+              All members
+            </Link>
+          </>
+        }
+      />
+      <section className="ov-kpis" aria-label="Operational summary">
+        <Metric
+          featured
+          icon={CircleUserRound}
+          label="Active paid members"
+          value={overview?.activePaid}
+        >
+          {overview && <span>of {overview.totalMembers} total members</span>}
+          <QueryStatus query={overviewQ} label="Member totals" />
+        </Metric>
+        <Metric icon={Utensils} label="Meals served today" value={summary?.total}>
+          {summary && (
+            <a className="ov-link" href="#ov-windows">
+              Service windows <ArrowRight size={14} />
+            </a>
+          )}
+          <QueryStatus query={summaryQ} label="Meal totals" />
+        </Metric>
+        <Metric
+          icon={IndianRupee}
+          label="Today’s collection"
+          value={stats && formatINR(stats.collection)}
+        >
+          {stats && (
+            <Link className="ov-link" to="/admin/finance">
+              View finance <ArrowRight size={14} />
+            </Link>
+          )}
+          <QueryStatus query={statsQ} label="Collection" />
+        </Metric>
+        <Metric
+          icon={Repeat}
+          label="Pending renewals"
+          value={pending}
+          attention={pending !== undefined && pending > 0}
+        >
+          <Link className="ov-link" to="/admin/renewals">
+            {pending === 0 ? "View requests" : "Review requests"} <ArrowRight size={14} />
           </Link>
-        </Button>
-      </header>
+          <QueryStatus query={pendingQ} label="Renewal count" />
+        </Metric>
+      </section>
 
-      {/* Enable Push Notifications Banner (User-gesture permission request) */}
-      {showPushBanner && (
-        <Card className="p-4 border-indigo-200 dark:border-indigo-950/40 bg-gradient-to-r from-indigo-50/30 to-violet-50/30 dark:from-indigo-950/5 dark:to-violet-950/5 shadow-sm">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <span className="text-xl shrink-0">🔔</span>
-              <div className="min-w-0 flex-1">
-                <h3 className="font-bold text-sm sm:text-base text-foreground leading-snug">
-                  Enable Web Push Notifications
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Receive instant alerts for new feedback submissions and guest pass approval requests.
-                </p>
-              </div>
+      <div className="ov-service-grid">
+        <MealTrend />
+        <section className="ov-panel" aria-labelledby="ov-windows">
+          <header className="ov-panel-head">
+            <div>
+              <h2 id="ov-windows">Meal service</h2>
+              <p>Today’s kitchen windows · IST</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  if (authUser) {
-                    localStorage.setItem(`messmate:dismiss-push-banner:${authUser.id}`, "true");
-                  }
-                  setShowPushBanner(false);
-                }}
-                className="text-xs font-bold text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-lg border border-border/60 hover:bg-muted/30 bg-transparent transition-colors cursor-pointer"
-              >
-                Later
-              </button>
-              <Button
-                type="button"
-                onClick={async () => {
-                  const { checkAndRegisterPush } = await import("@/lib/messmate/pushHelper");
-                  await checkAndRegisterPush();
-                  if ("Notification" in window) {
-                    setNotificationPermission(Notification.permission);
-                    if (Notification.permission === "granted") {
-                      setShowPushBanner(false);
-                      toast.success("Push notifications enabled successfully!");
-                    } else if (Notification.permission === "denied") {
-                      setShowPushBanner(false);
-                      toast.error("Notification permission denied. Please enable them in your browser settings.");
-                    }
-                  }
-                }}
-                size="sm"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 h-8"
-              >
-                Enable
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      <div className="space-y-4">
-        <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground/80 pl-1">
-          Today's Summary (IST)
-        </h3>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
-          <div
-            className="cursor-pointer transition-transform hover:scale-[1.02]"
-            onClick={() => setViewingList({ title: "New Joins Today", members: stats.new_list })}
-          >
-            <StatCard
-              icon={UserPlus}
-              label="New Joins"
-              value={stats.new_members}
-              accent="primary"
-            />
-          </div>
-          <div
-            className="cursor-pointer transition-transform hover:scale-[1.02]"
-            onClick={() => setViewingList({ title: "Renewals Today", members: stats.renewed_list })}
-          >
-            <StatCard
-              icon={Repeat}
-              label="Renewals"
-              value={stats.renewed_members}
-              accent="success"
-            />
-          </div>
-          <div
-            className="cursor-pointer transition-transform hover:scale-[1.02]"
-            onClick={() => setViewingList({ title: "Expired Today", members: stats.expired_list })}
-          >
-            <StatCard
-              icon={Clock}
-              label="Expired Today"
-              value={stats.expired_members}
-              accent="destructive"
-            />
-          </div>
-          <div
-            className="cursor-pointer transition-transform hover:scale-[1.02]"
-            onClick={() => navigate({ to: "/admin/renewals" })}
-          >
-            <StatCard
-              icon={RefreshCw}
-              label="Pending Requests"
-              value={pendingCount}
-              accent={pendingCount > 0 ? "destructive" : undefined}
-            />
-          </div>
-          <StatCard
-            icon={Coins}
-            label="Today's Collection"
-            value={formatINR(stats.collection)}
-            accent="success"
-          />
-        </div>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold">Expiring Soon</h3>
-            <Badge variant="secondary">{expiringSoon.length} members</Badge>
-          </div>
-          {expiringSoon.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No plans expiring in the next 3 days.
-            </p>
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                <div className="rounded-lg border bg-destructive/10 p-2 flex flex-col items-center justify-center">
-                  <div className="text-[10px] sm:text-xs font-semibold text-destructive uppercase tracking-tighter sm:tracking-normal flex flex-col items-center gap-0.5">
-                    <span className="text-xs sm:text-sm">🔴</span>
-                    <span>Today</span>
-                  </div>
-                  <div className="text-lg font-bold text-destructive leading-none mt-1">
-                    {expiringSoon.filter(m => daysRemaining(m.subscription.endDate) === 0).length}
-                  </div>
-                </div>
-                <div className="rounded-lg border bg-orange-500/10 p-2 flex flex-col items-center justify-center">
-                  <div className="text-[10px] sm:text-xs font-semibold text-orange-600 uppercase tracking-tighter sm:tracking-normal flex flex-col items-center gap-0.5">
-                    <span className="text-xs sm:text-sm">🟠</span>
-                    <span className="hidden sm:inline">Tomorrow</span>
-                    <span className="inline sm:hidden">Tmrw</span>
-                  </div>
-                  <div className="text-lg font-bold text-orange-600 leading-none mt-1">
-                    {expiringSoon.filter(m => daysRemaining(m.subscription.endDate) === 1).length}
-                  </div>
-                </div>
-                <div className="rounded-lg border bg-yellow-500/10 p-2 flex flex-col items-center justify-center">
-                  <div className="text-[10px] sm:text-xs font-semibold text-yellow-600 uppercase tracking-tighter sm:tracking-normal flex flex-col items-center gap-0.5">
-                    <span className="text-xs sm:text-sm">🟡</span>
-                    <span className="whitespace-nowrap">2+ Days</span>
-                  </div>
-                  <div className="text-lg font-bold text-yellow-600 leading-none mt-1">
-                    {expiringSoon.filter(m => daysRemaining(m.subscription.endDate) >= 2).length}
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 max-h-[250px] overflow-y-auto pr-2 styled-scrollbar">
-                {expiringSoon.slice(0, 5).map((m) => {
-                  const left = daysRemaining(m.subscription.endDate);
+          </header>
+          <QueryStatus query={windowsQ} label="Meal windows" />
+          {windowsQ.data &&
+            (windowsQ.data.length ? (
+              <ul className="ov-list ov-windows">
+                {windowsQ.data.map((w) => {
+                  const Icon = mealIcons[w.meal];
+                  const open = clock >= w.startTime.slice(0, 5) && clock <= w.endTime.slice(0, 5);
                   return (
-                    <div
-                      key={m.memberId}
-                      className="flex items-center justify-between rounded-lg border p-3 cursor-pointer hover:bg-muted/50 transition-colors"
-                      onClick={() => setViewingMember(m as Member)}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="grid h-9 w-9 place-items-center rounded-full bg-accent text-xs font-bold text-accent-foreground overflow-hidden">
-                          {m.photoUrl ? (
-                            <img src={m.photoUrl} alt={m.name} className="w-full h-full object-cover" />
-                          ) : (
-                            m.name
-                              .split(" ")
-                              .map((n: string) => n[0])
-                              .join("")
-                          )}
-                        </div>
+                    <li key={w.meal}>
+                      <div className="ov-meal-row">
+                        <span className="ov-meal-icon">
+                          <Icon size={20} />
+                        </span>
                         <div>
-                          <div className="font-medium">
-                            {m.name}{" "}
-                            <span className="text-xs text-muted-foreground">· {m.memberId}</span>
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            <PlanBadge
-                              planId={m.subscription.planId}
-                              label={m.subscription.planLabel}
-                            />
-                            <span className="ml-2">
-                              expires in{" "}
-                              <span className="font-semibold text-warning">
-                                {left} day{left === 1 ? "" : "s"}
-                              </span>
-                            </span>
-                          </div>
+                          <strong>{w.meal}</strong>
+                          <small>
+                            {formatTime12h(w.startTime)} – {formatTime12h(w.endTime)}
+                          </small>
+                        </div>
+                        <div className="ov-meal-status">
+                          {!windowsQ.isError && !windowsQ.isPaused && (
+                            <span data-open={open}>{open ? "Open" : "Closed"}</span>
+                          )}
+                          {summary && <small>{summary[w.meal]} served</small>}
                         </div>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 text-primary shrink-0"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setRenewingMember(m as Member);
-                        }}
-                      >
-                        <Repeat className="mr-1.5 h-3.5 w-3.5" />
-                        Renew
-                      </Button>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
-
-              <Button asChild variant="outline" className="w-full mt-2">
-                <Link to="/admin/expiring">View All ({expiringSoon.length})</Link>
-              </Button>
-            </div>
-          )}
-        </Card>
-
-        <Card className="p-5 lg:col-span-1">
-          <h3 className="mb-4 font-display text-lg font-bold">Meal Windows</h3>
-          <div className="space-y-2">
-            {windows.map((w) => {
-              const open = isWithinWindow(new Date(), w);
-              const served = summary[w.meal];
-              return (
-                <div
-                  key={w.meal}
-                  className="flex items-center justify-between rounded-lg border p-3"
-                >
-                  <div>
-                    <div className="font-semibold">{w.meal}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {formatTime12h(w.startTime)} – {formatTime12h(w.endTime)}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <Badge
-                      className={
-                        open
-                          ? "bg-success text-success-foreground"
-                          : "bg-muted text-muted-foreground"
-                      }
-                    >
-                      {open ? "OPEN" : "Closed"}
-                    </Badge>
-                    <div className="mt-1 text-xs text-muted-foreground">{served} served</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+              </ul>
+            ) : (
+              <p className="ov-empty">No meal windows configured.</p>
+            ))}
+          {windowsQ.data?.length ? <QueryStatus query={summaryQ} label="Serving counts" /> : null}
+          <Link className="ov-link ov-panel-action" to="/admin/menu">
+            Menu planner <ArrowRight size={15} />
+          </Link>
+        </section>
       </div>
 
-      {viewingList && (
-        <StatsDetailDialog
-          title={viewingList.title}
-          members={viewingList.members}
-          onClose={() => setViewingList(null)}
-        />
+      <div className="ov-work-grid">
+        <section className="ov-panel" aria-labelledby="ov-expiring">
+          <header className="ov-panel-head">
+            <div>
+              <h2 id="ov-expiring">Expiring memberships</h2>
+              <p>Today and the next three days</p>
+            </div>
+            <Link className="ov-link" to="/admin/expiring">
+              View all <ArrowRight size={15} />
+            </Link>
+          </header>
+          <QueryStatus query={expiringQ} label="Expiring memberships" />
+          {expiring && (
+            <>
+              <dl className="ov-expiry-counts">
+                {["Today", "Tomorrow", "2–3 days"].map((label, i) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{expiring.filter(({ left }) => Math.min(2, left) === i).length}</dd>
+                  </div>
+                ))}
+              </dl>
+              {expiring.length ? (
+                <>
+                  <ul className="ov-list">
+                    {expiring.slice(0, 5).map(({ member: m, day }) => (
+                      <li className="ov-expiry-row" key={m.memberId}>
+                        <button
+                          type="button"
+                          className="ov-person"
+                          onClick={(e) => viewMember(m, e.currentTarget)}
+                        >
+                          <span className="ov-avatar">
+                            {m.photoUrl ? (
+                              <img src={m.photoUrl} alt="" width={36} height={36} />
+                            ) : (
+                              m.name
+                                .trim()
+                                .split(/\s+/)
+                                .slice(0, 2)
+                                .map((n) => n[0])
+                                .join("")
+                            )}
+                          </span>
+                          <span>
+                            <strong>{m.name}</strong>
+                            <small>
+                              {m.memberId} · {m.subscription.planLabel}
+                            </small>
+                          </span>
+                        </button>
+                        <span className="ov-expiry-date">
+                          <Clock3 size={13} />
+                          {formatDate(day)}
+                        </span>
+                        <button
+                          className="ov-outline"
+                          disabled={!plansQ.data?.length}
+                          aria-label={`Renew ${m.name}`}
+                          onClick={(e) => {
+                            dialogOpener.current = e.currentTarget;
+                            setRenewing(m);
+                          }}
+                        >
+                          Renew
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <QueryStatus query={plansQ} label="Renewal plans" />
+                  {plansQ.data?.length === 0 && (
+                    <p className="ov-empty">No plans available for renewal.</p>
+                  )}
+                </>
+              ) : (
+                <p className="ov-empty">No memberships expire in this window.</p>
+              )}
+            </>
+          )}
+        </section>
+        <MembershipActivity query={statsQ} onView={viewMember} />
+        <PushNotice />
+      </div>
+      {viewing && (
+        <ViewMemberDialog member={viewing} plans={plansQ.data ?? []} onClose={closeMemberDialog} />
       )}
-      {viewingMember && (
-        <ViewMemberDialog
-          member={viewingMember}
-          onClose={() => setViewingMember(null)}
-          plans={plansQ.data ?? []}
-        />
-      )}
-
-      {renewingMember && (
+      {renewing && (
         <RenewMemberDialog
-          member={renewingMember}
+          member={renewing}
           plans={plansQ.data ?? []}
-          onClose={() => setRenewingMember(null)}
+          onClose={closeMemberDialog}
           onSaved={() => {
             qc.invalidateQueries({ queryKey: ["members"] });
             qc.invalidateQueries({ queryKey: ["reports", "expiring"] });
@@ -425,83 +359,5 @@ function AdminDashboard() {
         />
       )}
     </div>
-  );
-}
-
-function StatsDetailDialog({
-  title,
-  members,
-  onClose,
-}: {
-  title: string;
-  members: Member[];
-  onClose: () => void;
-}) {
-  return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-xl w-[95vw] max-h-[90vh] rounded-2xl flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="p-6 pb-2">
-          <div className="flex flex-col items-center text-center">
-            <div className="mb-2 rounded-full bg-primary/10 p-3 text-primary">
-              <Users className="h-6 w-6" />
-            </div>
-            <DialogTitle className="font-display text-2xl">{title}</DialogTitle>
-            <p className="text-sm text-muted-foreground mt-1">
-              Showing {members.length} member{members.length === 1 ? "" : "s"}
-            </p>
-          </div>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto px-6 py-4">
-          {members.length === 0 ? (
-            <div className="py-20 text-center flex flex-col items-center gap-3">
-              <div className="rounded-full bg-muted p-4">
-                <Users className="h-8 w-8 text-muted-foreground/50" />
-              </div>
-              <p className="text-sm font-medium text-muted-foreground">
-                No members found for this category today.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-3">
-              {members.slice(0, 100).map((m) => (
-                <div
-                  key={m.memberId}
-                  className="flex items-center gap-3 rounded-xl border bg-accent/30 p-3 transition-colors hover:bg-accent/50 overflow-hidden"
-                >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-background text-sm font-bold text-primary shadow-sm border">
-                      {m.name
-                        .split(" ")
-                        .map((n) => n[0])
-                        .slice(0, 2)
-                        .join("")}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate">{m.name}</div>
-                      <div className="text-[10px] text-muted-foreground uppercase tracking-widest flex items-center gap-1">
-                        {m.memberId} {m.mobile && <span>· {m.mobile}</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0 max-w-[40%]">
-                    <PlanBadge planId={m.subscription.planId} label={m.subscription.planLabel} />
-                    <div className="mt-1 text-[10px] font-medium text-muted-foreground whitespace-nowrap">
-                      Ends {formatDate(m.subscription.endDate)}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="border-t p-4 bg-muted/30">
-          <Button className="w-full" variant="outline" onClick={onClose}>
-            Dismiss
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

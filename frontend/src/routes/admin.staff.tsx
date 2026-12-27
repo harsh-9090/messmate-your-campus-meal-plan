@@ -1,10 +1,13 @@
+import { AdminDialogContent } from "@/components/admin/AdminDialog";
+import { StatusBadge, TextField, EmptyRecords } from "@/components/admin/RecordControls";
+import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { staffApi } from "@/lib/messmate/api";
 import React, { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -14,14 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { UserPlus, Shield, UserCog, Mail, Phone, Trash2, Edit, Loader2, Key } from "lucide-react";
+import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { UserPlus, Shield, UserCog, Mail, Phone, Trash2, Edit, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Member } from "@/lib/messmate/types";
 import { useAuth } from "@/lib/messmate/auth";
@@ -49,29 +46,26 @@ function StaffPage() {
   const deleteM = useMutation({
     mutationFn: (id: string) => staffApi.remove(id),
     onSuccess: () => {
+      setDeletingStaff(null);
       toast.success("Account deleted");
       qc.invalidateQueries({ queryKey: ["staff"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e) => toast.error(e?.message ?? "Failed"),
   });
 
   return (
-    <div className="space-y-6 p-6 md:p-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-foreground">Staff Management</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage administrative and operational team accounts
-          </p>
-        </div>
-        <Button onClick={() => setIsAddOpen(true)} className="gap-2 shadow-lg shadow-primary/20">
+    <ModulePage
+      title="Staff Management"
+      description="Manage team accounts and their access to kitchen operations."
+      actions={
+        <Button onClick={() => setIsAddOpen(true)} className="gap-2 ">
           <UserPlus className="h-4 w-4" /> Add Team Member
         </Button>
-      </header>
-
-      <Card className="overflow-hidden border-border/50 bg-card shadow-sm">
-        <div className="overflow-x-auto">
-          <Table className="hidden md:table">
+      }
+    >
+      <ModuleRead query={staffQ} label="Team directory">
+        <Card className="overflow-hidden border-border/50 bg-card shadow-sm">
+          <Table regionLabel="Team directory" containerClassName="hidden md:block">
             <TableHeader className="bg-muted/30">
               <TableRow>
                 <TableHead>Team Member</TableHead>
@@ -90,7 +84,7 @@ function StaffPage() {
               ) : staffQ.data?.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} className="h-32 text-center text-muted-foreground">
-                    No accounts found.
+                    <EmptyRecords>No accounts found.</EmptyRecords>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -99,7 +93,7 @@ function StaffPage() {
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <div
-                          className={`flex h-9 w-9 items-center justify-center rounded-full ${s.role === "admin" ? "bg-indigo-100 text-indigo-600" : "bg-emerald-100 text-emerald-600"}`}
+                          className={`flex h-9 w-9 items-center justify-center rounded-full ${s.role === "admin" ? "bg-secondary text-secondary-foreground" : "bg-emerald-100 text-emerald-600"}`}
                         >
                           {s.role === "admin" ? (
                             <Shield className="h-4 w-4" />
@@ -141,12 +135,9 @@ function StaffPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        variant="secondary"
-                        className={`capitalize ${s.role === "admin" ? "bg-indigo-50 text-indigo-700" : "bg-emerald-50 text-emerald-700"}`}
-                      >
+                      <StatusBadge tone={s.role === "admin" ? "neutral" : "info"}>
                         {s.role}
-                      </Badge>
+                      </StatusBadge>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
@@ -154,6 +145,7 @@ function StaffPage() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 hover:bg-primary/10"
+                          aria-label={`Edit ${s.name}`}
                           onClick={() => setEditingStaff(s)}
                         >
                           <Edit className="h-4 w-4" />
@@ -163,6 +155,7 @@ function StaffPage() {
                           size="icon"
                           className="h-8 w-8 text-destructive hover:bg-destructive/10"
                           disabled={s.memberId === currentUser?.id}
+                          aria-label={`Delete ${s.name}`}
                           onClick={() => setDeletingStaff(s)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -174,96 +167,96 @@ function StaffPage() {
               )}
             </TableBody>
           </Table>
-        </div>
 
-        {/* Mobile Card View */}
-        <div className="grid grid-cols-1 gap-4 p-4 md:hidden">
-          {staffQ.isLoading ? (
-            <div className="py-10 text-center">
-              <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary/50" />
-            </div>
-          ) : staffQ.data?.length === 0 ? (
-            <div className="py-8 text-center text-muted-foreground">No accounts found.</div>
-          ) : (
-            staffQ.data?.map((s) => (
-              <div
-                key={s.memberId}
-                className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm relative"
-              >
-                {s.memberId === currentUser?.id && (
-                  <Badge variant="secondary" className="absolute top-3 right-3 text-[10px]">
-                    You
-                  </Badge>
-                )}
-                <div className="flex items-center gap-3 border-b pb-3">
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${s.role === "admin" ? "bg-indigo-100 text-indigo-600" : "bg-emerald-100 text-emerald-600"}`}
-                  >
-                    {s.role === "admin" ? (
-                      <Shield className="h-5 w-5" />
-                    ) : (
-                      <UserCog className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div>
-                    <div className="font-bold">{s.name}</div>
-                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                      {s.memberId}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid gap-2 text-sm">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Mail className="h-4 w-4 shrink-0" />{" "}
-                    <span className="truncate">{s.email}</span>
-                  </div>
-                  {s.mobile && (
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <Phone className="h-4 w-4 shrink-0" />
-                      <a
-                        href={`tel:${s.mobile}`}
-                        className="hover:underline hover:text-primary transition-colors"
-                      >
-                        {s.mobile}
-                      </a>
-                    </div>
-                  )}
-                  <div className="mt-1">
-                    <Badge
-                      variant="secondary"
-                      className={`capitalize ${s.role === "admin" ? "bg-indigo-50 text-indigo-700" : "bg-emerald-50 text-emerald-700"}`}
-                    >
-                      {s.role}
-                    </Badge>
-                  </div>
-                </div>
-
-                <div className="mt-2 flex justify-end gap-2 pt-2 border-t">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 w-8 p-0"
-                    onClick={() => setEditingStaff(s)}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 w-8 p-0 border-destructive text-destructive hover:bg-destructive/10"
-                    disabled={s.memberId === currentUser?.id}
-                    onClick={() => setDeletingStaff(s)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
+          {/* Mobile Card View */}
+          <div className="module-record-list md:hidden">
+            {staffQ.isLoading ? (
+              <div className="py-10 text-center">
+                <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary/50" />
               </div>
-            ))
-          )}
-        </div>
-      </Card>
+            ) : staffQ.data?.length === 0 ? (
+              <div className="py-8 text-center text-muted-foreground">
+                <EmptyRecords>No accounts found.</EmptyRecords>
+              </div>
+            ) : (
+              staffQ.data?.map((s) => (
+                <div
+                  key={s.memberId}
+                  className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm relative"
+                >
+                  {s.memberId === currentUser?.id && (
+                    <Badge variant="secondary" className="absolute top-3 right-3 text-[10px]">
+                      You
+                    </Badge>
+                  )}
+                  <div className="flex items-center gap-3 border-b pb-3">
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${s.role === "admin" ? "bg-secondary text-secondary-foreground" : "bg-emerald-100 text-emerald-600"}`}
+                    >
+                      {s.role === "admin" ? (
+                        <Shield className="h-5 w-5" />
+                      ) : (
+                        <UserCog className="h-5 w-5" />
+                      )}
+                    </div>
+                    <div>
+                      <div className="font-bold">{s.name}</div>
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                        {s.memberId}
+                      </div>
+                    </div>
+                  </div>
 
+                  <div className="grid gap-2 text-sm">
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Mail className="h-4 w-4 shrink-0" />{" "}
+                      <span className="truncate">{s.email}</span>
+                    </div>
+                    {s.mobile && (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Phone className="h-4 w-4 shrink-0" />
+                        <a
+                          href={`tel:${s.mobile}`}
+                          className="hover:underline hover:text-primary transition-colors"
+                        >
+                          {s.mobile}
+                        </a>
+                      </div>
+                    )}
+                    <div className="mt-1">
+                      <StatusBadge tone={s.role === "admin" ? "neutral" : "info"}>
+                        {s.role}
+                      </StatusBadge>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 flex justify-end gap-2 pt-2 border-t">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 w-8 p-0"
+                      aria-label={`Edit ${s.name}`}
+                      onClick={() => setEditingStaff(s)}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 w-8 p-0 border-destructive text-destructive hover:bg-destructive/10"
+                      disabled={s.memberId === currentUser?.id}
+                      aria-label={`Delete ${s.name}`}
+                      onClick={() => setDeletingStaff(s)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+      </ModuleRead>
       <StaffDialog open={isAddOpen} onOpenChange={setIsAddOpen} />
       <StaffDialog
         open={!!editingStaff}
@@ -276,7 +269,6 @@ function StaffPage() {
         onConfirm={() => {
           if (deletingStaff) {
             deleteM.mutate(deletingStaff.memberId);
-            setDeletingStaff(null);
           }
         }}
         title="Delete Staff Account?"
@@ -288,7 +280,7 @@ function StaffPage() {
         confirmText="Delete"
         isPending={deleteM.isPending}
       />
-    </div>
+    </ModulePage>
   );
 }
 
@@ -330,7 +322,7 @@ function StaffDialog({
   }, [open, staff]);
 
   const mutation = useMutation({
-    mutationFn: (data: any) =>
+    mutationFn: (data: typeof formData) =>
       staff ? staffApi.update(staff.memberId, data) : staffApi.create(data),
     onSuccess: () => {
       toast.success(staff ? "Account updated" : "Team member added");
@@ -338,77 +330,65 @@ function StaffDialog({
       onOpenChange(false);
       setFormData({ memberId: "", name: "", email: "", mobile: "", password: "", role: "staff" });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Operation failed"),
+    onError: (e) => toast.error(e?.message ?? "Operation failed"),
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent className="sm:max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>{staff ? "Edit Team Member" : "Add Team Member"}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4 py-4">
+          <TextField
+            id="staff-staff-id-unique"
+            label="Staff ID (Unique)"
+            placeholder="STAFF01"
+            value={formData.memberId}
+            onChange={(e) => setFormData({ ...formData, memberId: e.target.value.toUpperCase() })}
+          />
+          <TextField
+            id="staff-full-name"
+            label="Full name"
+            required
+            placeholder="John Doe"
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          />
+          <TextField
+            id="staff-email-address"
+            label="Email address"
+            required
+            type="email"
+            placeholder="john@example.com"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+          />
+          <TextField
+            id="staff-mobile-number"
+            label="Mobile number"
+            placeholder="9988776655"
+            value={formData.mobile}
+            onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+          />
+          <TextField
+            id="staff-password"
+            label={staff ? "Reset password (optional)" : "Password"}
+            required={!staff}
+            type="password"
+            placeholder="••••••••"
+            autoComplete="new-password"
+            value={formData.password}
+            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+          />
           <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">
-              Staff ID (Unique)
-            </label>
-            <Input
-              placeholder="STAFF01"
-              value={formData.memberId}
-              onChange={(e) => setFormData({ ...formData, memberId: e.target.value.toUpperCase() })}
-            />
-          </div>
-          <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">
-              Full Name
-            </label>
-            <Input
-              placeholder="John Doe"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            />
-          </div>
-          <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">
-              Email Address
-            </label>
-            <Input
-              type="email"
-              placeholder="john@example.com"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            />
-          </div>
-          <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">
-              Mobile Number
-            </label>
-            <Input
-              placeholder="9988776655"
-              value={formData.mobile}
-              onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-            />
-          </div>
-          <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">
-              {staff ? "Reset Password (optional)" : "Password"}
-            </label>
-            <div className="relative">
-              <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="password"
-                placeholder="••••••••"
-                className="pl-9"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              />
-            </div>
-          </div>
-          <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Role</label>
-            <div className="flex gap-2">
+            <span id="staff-role-label" className="text-sm font-medium">
+              Role
+            </span>
+            <div className="flex gap-2" role="group" aria-labelledby="staff-role-label">
               <Button
                 type="button"
+                aria-pressed={formData.role === "staff"}
                 variant={formData.role === "staff" ? "default" : "outline"}
                 className="flex-1 gap-2"
                 onClick={() => setFormData({ ...formData, role: "staff" })}
@@ -417,6 +397,7 @@ function StaffDialog({
               </Button>
               <Button
                 type="button"
+                aria-pressed={formData.role === "admin"}
                 variant={formData.role === "admin" ? "default" : "outline"}
                 className="flex-1 gap-2"
                 onClick={() => setFormData({ ...formData, role: "admin" })}
@@ -440,7 +421,7 @@ function StaffDialog({
             )}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
     </Dialog>
   );
 }

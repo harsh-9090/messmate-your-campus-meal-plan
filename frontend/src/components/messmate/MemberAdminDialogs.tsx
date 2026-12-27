@@ -1,12 +1,20 @@
-import { useState } from "react";
+import { AdminDialogContent, DetailDrawer } from "@/components/admin/AdminDialog";
+import { StatusBadge } from "@/components/admin/RecordControls";
+import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Camera, UserX } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -67,12 +75,12 @@ export function RenewMemberDialog({
       onSaved();
       onClose();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to renew"),
+    onError: (e) => toast.error(e?.message ?? "Failed to renew"),
   });
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent className="max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Renew Subscription</DialogTitle>
           <div className="text-sm text-muted-foreground">
@@ -82,9 +90,9 @@ export function RenewMemberDialog({
         <div className="space-y-4 py-2">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label>Select Plan</Label>
+              <Label htmlFor="renew-select-plan">Select Plan</Label>
               <Select value={planId} onValueChange={setPlanId}>
-                <SelectTrigger>
+                <SelectTrigger id="renew-select-plan">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -97,15 +105,21 @@ export function RenewMemberDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Start Date</Label>
-              <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              <Label htmlFor="renew-start-date">Start Date</Label>
+              <Input
+                id="renew-start-date"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label>Amount Paid</Label>
+              <Label htmlFor="renew-amount-paid">Amount Paid</Label>
               <Input
+                id="renew-amount-paid"
                 type="number"
                 placeholder={`₹${price}`}
                 value={amountPaid}
@@ -113,9 +127,9 @@ export function RenewMemberDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label>Payment Method</Label>
+              <Label htmlFor="renew-payment-method">Payment Method</Label>
               <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                <SelectTrigger>
+                <SelectTrigger id="renew-payment-method">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -157,7 +171,7 @@ export function RenewMemberDialog({
                 <div className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px] mb-1">
                   Qualifying Streaks:
                 </div>
-                {creditsQ.data.streaks.map((s: any, idx: number) => (
+                {creditsQ.data.streaks.map((s, idx) => (
                   <div
                     key={idx}
                     className="flex justify-between items-center bg-background/50 py-1 px-2 rounded border border-muted/50 text-[11px]"
@@ -213,7 +227,7 @@ export function RenewMemberDialog({
             Payment
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
     </Dialog>
   );
 }
@@ -243,12 +257,12 @@ export function RecordPaymentDialog({
       onSaved();
       onClose();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to record payment"),
+    onError: (e) => toast.error(e?.message ?? "Failed to record payment"),
   });
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent className="max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Record Payment for {member.name}</DialogTitle>
         </DialogHeader>
@@ -257,7 +271,9 @@ export function RecordPaymentDialog({
           <div className="rounded-xl bg-muted/50 p-4 space-y-2">
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Current Plan:</span>
-              <span className="font-medium">{member.subscription.planLabel || "No active plan"}</span>
+              <span className="font-medium">
+                {member.subscription.planLabel || "No active plan"}
+              </span>
             </div>
             <div className="flex justify-between text-sm border-t pt-2 border-muted/80">
               <span className="text-muted-foreground">Plan Cost:</span>
@@ -276,8 +292,9 @@ export function RecordPaymentDialog({
           {/* Form Fields */}
           <div className="space-y-3">
             <div>
-              <Label>Payment Amount (₹)</Label>
+              <Label htmlFor="payment-payment-amount">Payment Amount (₹)</Label>
               <Input
+                id="payment-payment-amount"
                 type="number"
                 placeholder="Enter amount..."
                 value={amount}
@@ -287,9 +304,9 @@ export function RecordPaymentDialog({
               />
             </div>
             <div>
-              <Label>Payment Method</Label>
+              <Label htmlFor="payment-payment-method">Payment Method</Label>
               <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                <SelectTrigger>
+                <SelectTrigger id="payment-payment-method">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -308,31 +325,39 @@ export function RecordPaymentDialog({
             Cancel
           </Button>
           <Button onClick={() => savePayment.mutate()} disabled={savePayment.isPending}>
-            {savePayment.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Record Payment
+            {savePayment.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Record
+            Payment
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
     </Dialog>
   );
 }
 
-export function ViewMemberDialog({
-  member,
-  onClose,
-  plans,
-}: {
+export function ViewMemberDialog(props: {
   member: Member | null;
   onClose: () => void;
   plans: Plan[];
 }) {
-  if (!member) return null;
+  return props.member ? <MemberDetails {...props} member={props.member} /> : null;
+}
 
+function MemberDetails({
+  member,
+  onClose,
+  plans,
+}: {
+  member: Member;
+  onClose: () => void;
+  plans: Plan[];
+}) {
   const left = daysRemaining(member.subscription.endDate);
   const expired = left < 0;
   const startsIn = member.subscription.startDate ? daysRemaining(member.subscription.startDate) : 0;
   const startsInFuture = startsIn > 0;
   const planDietType = plans.find((p) => p.planId === member.subscription.planId)?.dietType;
 
+  const photoTrigger = useRef<HTMLButtonElement>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const qc = useQueryClient();
 
@@ -341,6 +366,7 @@ export function ViewMemberDialog({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["members"] });
     },
+    onError: (error) => toast.error(error.message || "Could not save the profile photo."),
   });
 
   const creditsQ = useQuery({
@@ -351,17 +377,27 @@ export function ViewMemberDialog({
 
   return (
     <Dialog open={!!member} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-md w-[95vw] rounded-2xl overflow-hidden p-0 gap-0">
+      <DetailDrawer className="p-0">
         <div className="bg-muted/30 p-6 border-b flex flex-col items-center justify-center text-center">
           <div className="relative mb-3">
             <div className="grid h-24 w-24 place-items-center rounded-full bg-primary/10 text-2xl font-bold text-primary overflow-hidden shadow-sm border-4 border-background">
               {member.photoUrl ? (
-                <ImagePreview src={member.photoUrl} alt={member.name} className="w-full h-full object-cover" />
+                <ImagePreview
+                  src={member.photoUrl}
+                  alt={member.name}
+                  className="w-full h-full object-cover"
+                />
               ) : (
-                (member.name || "U").split(" ").map((n) => n[0]).slice(0, 2).join("")
+                (member.name || "U")
+                  .split(" ")
+                  .map((n) => n[0])
+                  .slice(0, 2)
+                  .join("")
               )}
             </div>
             <button
+              ref={photoTrigger}
+              aria-label="Change member profile photo"
               onClick={() => setIsUploadingPhoto(true)}
               className="absolute bottom-0 right-0 p-2 bg-primary rounded-full text-primary-foreground shadow-md hover:scale-110 transition-transform"
               title="Update Photo"
@@ -374,22 +410,22 @@ export function ViewMemberDialog({
 
           <div className="flex gap-2">
             {member.isLeft ? (
-              <Badge variant="outline" className="border-zinc-500 text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800">Left Mess</Badge>
+              <StatusBadge tone="neutral">Left Mess</StatusBadge>
             ) : !member.isActive ? (
-              <Badge variant="outline" className="border-amber-500 text-amber-500 bg-amber-50">Pending</Badge>
+              <StatusBadge tone="warning">Pending</StatusBadge>
             ) : !member.subscription.isPaid ? (
-              <Badge variant="destructive">Unpaid</Badge>
+              <StatusBadge tone="error">Unpaid</StatusBadge>
             ) : expired ? (
-              <Badge variant="destructive">Expired</Badge>
+              <StatusBadge tone="error">Expired</StatusBadge>
             ) : startsInFuture ? (
-              <Badge className="bg-blue-500 hover:bg-blue-600 text-white border-blue-500">Starts Soon</Badge>
+              <StatusBadge tone="info">Starts Soon</StatusBadge>
             ) : (
-              <Badge className="bg-success text-success-foreground">Active</Badge>
+              <StatusBadge tone="success">Active</StatusBadge>
             )}
           </div>
         </div>
 
-        <div className="p-6 space-y-6 max-h-[60vh] overflow-y-auto">
+        <div className="p-6 space-y-6">
           {member.isLeft && (
             <div className="rounded-xl bg-zinc-100 dark:bg-zinc-800/80 p-3.5 border border-zinc-200 dark:border-zinc-700 text-xs space-y-1.5">
               <div className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
@@ -398,7 +434,8 @@ export function ViewMemberDialog({
               </div>
               {member.leftAt && (
                 <div className="text-muted-foreground">
-                  Date Left: <span className="font-medium text-foreground">{formatDate(member.leftAt)}</span>
+                  Date Left:{" "}
+                  <span className="font-medium text-foreground">{formatDate(member.leftAt)}</span>
                 </div>
               )}
               {member.leftReason && (
@@ -411,7 +448,9 @@ export function ViewMemberDialog({
 
           {/* Contact */}
           <div>
-            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Contact Information</h4>
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Contact Information
+            </h4>
             <div className="grid gap-3 text-sm">
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Email</span>
@@ -429,8 +468,16 @@ export function ViewMemberDialog({
                 <span className="text-muted-foreground">Mobile</span>
                 <span className="font-medium">
                   {member.mobile ? (
-                    <a href={`tel:${member.mobile}`} className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{member.mobile}</a>
-                  ) : "N/A"}
+                    <a
+                      href={`tel:${member.mobile}`}
+                      className="text-primary hover:underline"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {member.mobile}
+                    </a>
+                  ) : (
+                    "N/A"
+                  )}
                 </span>
               </div>
               <div className="flex justify-between items-center">
@@ -442,11 +489,17 @@ export function ViewMemberDialog({
 
           {/* Subscription */}
           <div>
-            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Subscription Details</h4>
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Subscription Details
+            </h4>
             <div className="grid gap-3 text-sm">
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Plan</span>
-                <PlanBadge planId={member.subscription.planId} label={member.subscription.planLabel} dietType={planDietType} />
+                <PlanBadge
+                  planId={member.subscription.planId}
+                  label={member.subscription.planLabel}
+                  dietType={planDietType}
+                />
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Meals Included</span>
@@ -454,14 +507,30 @@ export function ViewMemberDialog({
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Start Date</span>
-                <span className="font-medium">{formatDate(member.subscription.startDate || member.createdAt)}</span>
+                <span className="font-medium">
+                  {formatDate(member.subscription.startDate || member.createdAt)}
+                </span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Expiry Date</span>
                 <div className="text-right">
-                  <div className={cn("font-medium", expired && "text-destructive", startsInFuture && "text-blue-500")}>{formatDate(member.subscription.endDate || addDaysISO(member.createdAt, 30))}</div>
+                  <div
+                    className={cn(
+                      "font-medium",
+                      expired && "text-destructive",
+                      startsInFuture && "text-blue-500",
+                    )}
+                  >
+                    {formatDate(member.subscription.endDate || addDaysISO(member.createdAt, 30))}
+                  </div>
                   {(member.subscription.endDate || member.createdAt) && (
-                    <div className="text-[10px] text-muted-foreground">{expired ? `${-left} days ago` : startsInFuture ? `Starts in ${startsIn} days` : `${left} days remaining`}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {expired
+                        ? `${-left} days ago`
+                        : startsInFuture
+                          ? `Starts in ${startsIn} days`
+                          : `${left} days remaining`}
+                    </div>
                   )}
                 </div>
               </div>
@@ -470,25 +539,37 @@ export function ViewMemberDialog({
 
           {/* Leave History */}
           <div>
-            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Leave History (Current Plan)</h4>
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Leave History (Current Plan)
+            </h4>
             <div className="grid gap-3 text-sm">
               {creditsQ.isLoading ? (
                 <div className="text-center py-2 text-muted-foreground text-xs flex items-center justify-center gap-2">
                   <Loader2 className="h-3 w-3 animate-spin" /> Loading records...
                 </div>
               ) : creditsQ.data && creditsQ.data.streaks.length > 0 ? (
-                creditsQ.data.streaks.map((streak: any, idx: number) => (
-                  <div key={idx} className="flex justify-between items-center p-2 rounded-lg bg-muted/10 border border-muted/50">
+                creditsQ.data.streaks.map((streak, idx) => (
+                  <div
+                    key={idx}
+                    className="flex justify-between items-center p-2 rounded-lg bg-muted/10 border border-muted/50"
+                  >
                     <div>
-                      <div className="font-medium text-xs">{formatDate(streak.start)} - {formatDate(streak.end)}</div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">{streak.length} consecutive days</div>
+                      <div className="font-medium text-xs">
+                        {formatDate(streak.start)} - {formatDate(streak.end)}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground mt-0.5">
+                        {streak.length} consecutive days
+                      </div>
                     </div>
                     {streak.credit > 0 ? (
                       <Badge className="bg-blue-50 text-blue-700 hover:bg-blue-100 border-blue-200/50 shadow-none font-semibold text-[10px] px-1.5 py-0">
                         +{streak.credit} days credit
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-muted-foreground/70 bg-muted/20 border-dashed font-medium text-[10px] px-1.5 py-0">
+                      <Badge
+                        variant="outline"
+                        className="text-muted-foreground/70 bg-muted/20 border-dashed font-medium text-[10px] px-1.5 py-0"
+                      >
                         No credit
                       </Badge>
                     )}
@@ -504,7 +585,9 @@ export function ViewMemberDialog({
 
           {/* Financials */}
           <div>
-            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Financials</h4>
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Financials
+            </h4>
             <div className="grid gap-3 text-sm">
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Amount Paid</span>
@@ -520,12 +603,15 @@ export function ViewMemberDialog({
           </div>
         </div>
         <DialogFooter className="p-4 border-t sm:justify-end bg-card">
-          <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">Close</Button>
+          <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">
+            Close
+          </Button>
         </DialogFooter>
-      </DialogContent>
+      </DetailDrawer>
 
       {isUploadingPhoto && (
         <ImageUploadDialog
+          returnFocusRef={photoTrigger}
           onClose={() => setIsUploadingPhoto(false)}
           onUploadSuccess={(url) => updatePhotoM.mutate(url)}
         />

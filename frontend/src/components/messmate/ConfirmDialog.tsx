@@ -1,6 +1,7 @@
+import { AdminDialogContent } from "@/components/admin/AdminDialog";
+import { useRef } from "react";
 import {
   Dialog,
-  DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
@@ -31,9 +32,17 @@ export function ConfirmDialog({
   isPending = false,
   variant = "destructive",
 }: ConfirmDialogProps) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md w-[95vw] rounded-2xl p-6 gap-0">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isPending && onClose()}>
+      <AdminDialogContent
+        aria-busy={isPending}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          cancelRef.current?.focus();
+        }}
+        className="sm:max-w-md w-[95vw] rounded-2xl p-6 gap-0"
+      >
         <DialogHeader className="space-y-2">
           <DialogTitle className="font-display text-xl font-bold leading-none">{title}</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground mt-2 leading-normal">
@@ -43,6 +52,7 @@ export function ConfirmDialog({
         <DialogFooter className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <Button
             type="button"
+            ref={cancelRef}
             variant="outline"
             onClick={onClose}
             disabled={isPending}
@@ -60,7 +70,7 @@ export function ConfirmDialog({
             {isPending ? "Processing..." : confirmText}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
     </Dialog>
   );
 }

@@ -1,3 +1,5 @@
+import { AdminDialogContent } from "@/components/admin/AdminDialog";
+import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { configApi, reportsApi } from "@/lib/messmate/api";
@@ -31,13 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useState } from "react";
 import type { Meal, Plan } from "@/lib/messmate/types";
 import { ConfirmDialog } from "@/components/messmate/ConfirmDialog";
@@ -80,222 +76,249 @@ function PlanConfigPage() {
       toast.success(`${v.meal} window updated`);
       qc.invalidateQueries({ queryKey: ["windows"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e) => toast.error(e?.message ?? "Failed"),
   });
 
   const deactivatePlanM = useMutation({
     mutationFn: ({ planId, isActive }: { planId: string; isActive: boolean }) =>
-      configApi.updatePlan(planId, { isActive } as any),
+      configApi.updatePlan(planId, { isActive }),
     onSuccess: (_, v) => {
       toast.success(v.isActive ? "Plan activated" : "Plan deactivated");
       qc.invalidateQueries({ queryKey: ["plans"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e) => toast.error(e?.message ?? "Failed"),
   });
 
   const deletePlanM = useMutation({
     mutationFn: (planId: string) => configApi.removePlan(planId),
     onSuccess: () => {
+      setDeletingPlan(null);
       toast.success("Plan deleted permanently");
       qc.invalidateQueries({ queryKey: ["plans"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to delete"),
+    onError: (e) => toast.error(e?.message ?? "Failed to delete"),
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["plans"] });
 
   return (
-    <div className="space-y-6 p-6 md:p-8">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold">Plan Configuration</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage subscription plans and meal time windows
-          </p>
-        </div>
+    <ModulePage
+      title="Plan Configuration"
+      description="Manage subscription terms, dining windows and guest prices."
+      actions={
         <Button onClick={() => setAdding(true)} className="gap-2">
           <Plus className="h-4 w-4" /> Add Plan
         </Button>
-      </header>
-
-      <Card className="p-5">
-        <h3 className="mb-4 font-display text-lg font-bold">Subscription Plans</h3>
-        <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">
-          {plans.map((p) => {
-            const count = byPlan.find((b) => b.planId === p.planId)?.count ?? 0;
-            return (
-              <div
-                key={p.planId}
-                className={`group relative rounded-xl border p-3 sm:p-4 transition-all ${p.isActive ? "hover:border-primary/50" : "bg-muted/30 opacity-60"}`}
-              >
-                <div className="flex items-start justify-between gap-1">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-                      <div className="font-display text-sm sm:text-lg font-bold leading-tight">
-                        {p.label}
-                      </div>
-                      {!p.isActive && (
-                        <Badge variant="outline" className="text-[9px] h-3.5 px-1">
-                          Inactive
-                        </Badge>
-                      )}
-                      {p.dietType === "Non-Veg" && (
-                        <Badge variant="destructive" className="text-[9px] h-3.5 px-1">Non-Veg</Badge>
-                      )}
-                      {p.dietType === "Both" && (
-                        <Badge variant="secondary" className="text-[9px] h-3.5 px-1">Both</Badge>
-                      )}
-                      {(!p.dietType || p.dietType === "Veg") && (
-                        <Badge variant="outline" className="text-[9px] h-3.5 px-1 text-green-600 border-green-600/30 bg-green-50/50">Veg</Badge>
-                      )}
-                    </div>
-                    <div className="mt-1">
-                      <PlanIcons plan={p} />
-                    </div>
-                  </div>
-                  <Badge variant="secondary" className="text-[10px] sm:text-xs shrink-0">
-                    {count} mem
-                  </Badge>
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-1">
-                  <div>
-                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                      Price / {p.durationMonths ?? 1}mo
-                    </div>
-                    <div className="text-base sm:text-lg font-bold text-primary leading-tight">
-                      {formatINR(p.pricePerMonth)}
-                    </div>
-                  </div>
-                  <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => setEditing(p)}
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                      onClick={() => setDeletingPlan(p)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      {/* Meal Windows same as before */}
-      <Card className="p-5 sm:p-6 overflow-hidden relative">
-        <div className="mb-6">
-          <h3 className="font-display text-xl font-bold">Meal Time Windows</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Configure when students are allowed to scan for each meal.
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:gap-6">
-          {windows.map((w) => {
-            const Icon = w.meal === "Breakfast" ? Plus : w.meal === "Lunch" ? Plus : Plus; // I'll use better icons below
-            return (
-              <div
-                key={w.meal}
-                className="group relative rounded-2xl border bg-card p-5 transition-all hover:shadow-md"
-              >
-                <div className="grid sm:grid-cols-[1fr_auto_auto] items-center gap-6">
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm group-hover:scale-105 transition-transform">
-                      {w.meal === "Breakfast" && <Sun className="h-6 w-6" />}
-                      {w.meal === "Lunch" && <Utensils className="h-6 w-6" />}
-                      {w.meal === "Dinner" && <Moon className="h-6 w-6" />}
-                    </div>
+      }
+    >
+      <ModuleRead query={plansQ} label="Subscription plans">
+        <Card className="p-5">
+          <h3 className="mb-4 font-display text-lg font-bold">Subscription Plans</h3>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {plans.length === 0 && (
+              <p className="text-sm text-muted-foreground">No subscription plans configured.</p>
+            )}
+            {plans.map((p) => {
+              const count = byPlan.find((b) => b.planId === p.planId)?.count ?? 0;
+              return (
+                <div
+                  key={p.planId}
+                  className={`group relative rounded-xl border p-3 sm:p-4 transition-all ${p.isActive ? "hover:border-primary/50" : "bg-muted/30 opacity-60"}`}
+                >
+                  <div className="flex items-start justify-between gap-1">
                     <div>
-                      <div className="font-display text-lg font-bold leading-tight">{w.meal}</div>
-                      <div className="text-xs text-muted-foreground mt-0.5 font-medium">
-                        Current: {formatTime12h(w.startTime)} – {formatTime12h(w.endTime)}
+                      <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+                        <div className="font-display text-sm sm:text-lg font-bold leading-tight">
+                          {p.label}
+                        </div>
+                        {!p.isActive && (
+                          <Badge variant="outline" className="text-[9px] h-3.5 px-1">
+                            Inactive
+                          </Badge>
+                        )}
+                        {p.dietType === "Non-Veg" && (
+                          <Badge variant="destructive" className="text-[9px] h-3.5 px-1">
+                            Non-Veg
+                          </Badge>
+                        )}
+                        {p.dietType === "Both" && (
+                          <Badge variant="secondary" className="text-[9px] h-3.5 px-1">
+                            Both
+                          </Badge>
+                        )}
+                        {(!p.dietType || p.dietType === "Veg") && (
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] h-3.5 px-1 text-success border-success/30 bg-success/10"
+                          >
+                            Veg
+                          </Badge>
+                        )}
                       </div>
+                      <div className="mt-1">
+                        <PlanIcons plan={p} />
+                      </div>
+                    </div>
+                    <Badge variant="secondary" className="text-[10px] sm:text-xs shrink-0">
+                      {overviewQ.data ? count : "—"} members
+                    </Badge>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between gap-1">
+                    <div>
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                        Price for {p.durationMonths ?? 1} mo
+                      </div>
+                      <div className="text-base sm:text-lg font-bold text-primary leading-tight">
+                        {formatINR(p.pricePerMonth)}
+                      </div>
+                    </div>
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        aria-label={`Edit ${p.label}`}
+                        onClick={() => setEditing(p)}
+                      >
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                        aria-label={`Delete ${p.label}`}
+                        onClick={() => setDeletingPlan(p)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      </ModuleRead>
+      {/* Meal Windows same as before */}
+      <ModuleRead query={windowsQ} label="Meal windows">
+        <Card className="p-5 sm:p-6 overflow-hidden relative">
+          <div className="mb-6">
+            <h3 className="font-display text-xl font-bold">Meal Time Windows</h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              Changes to scan times and guest prices save when you leave a field.
+            </p>
+          </div>
 
-                  <div className="grid grid-cols-1 sm:flex items-stretch sm:items-end gap-4">
-                    <div className="space-y-1.5">
-                      <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 ml-1">
-                        Start Time
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          type="time"
-                          defaultValue={w.startTime}
-                          className="h-11 w-full sm:w-28 bg-muted/30 border-transparent focus:bg-background rounded-xl transition-all"
-                          onBlur={(e) => {
-                            if (e.target.value !== w.startTime)
-                              updateWindowM.mutate({
-                                meal: w.meal,
-                                startTime: e.target.value,
-                                endTime: w.endTime,
-                                guestPrice: w.guestPrice,
-                              });
-                          }}
-                        />
+          <div className="grid gap-4 sm:gap-6">
+            {windows.length === 0 && (
+              <p className="text-sm text-muted-foreground">No meal windows configured.</p>
+            )}
+            {windows.map((w) => {
+              return (
+                <div
+                  key={w.meal}
+                  className="group relative rounded-2xl border bg-card p-5 transition-all hover:shadow-md"
+                >
+                  <div className="grid lg:grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
+                    <div className="flex items-center gap-4">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm group-hover:scale-105 transition-transform">
+                        {w.meal === "Breakfast" && <Sun className="h-6 w-6" />}
+                        {w.meal === "Lunch" && <Utensils className="h-6 w-6" />}
+                        {w.meal === "Dinner" && <Moon className="h-6 w-6" />}
+                      </div>
+                      <div>
+                        <div className="font-display text-lg font-bold leading-tight">{w.meal}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5 font-medium">
+                          Current: {formatTime12h(w.startTime)} – {formatTime12h(w.endTime)}
+                        </div>
                       </div>
                     </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 ml-1">
-                        End Time
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          type="time"
-                          defaultValue={w.endTime}
-                          className="h-11 w-full sm:w-28 bg-muted/30 border-transparent focus:bg-background rounded-xl transition-all"
-                          onBlur={(e) => {
-                            if (e.target.value !== w.endTime)
-                              updateWindowM.mutate({
-                                meal: w.meal,
-                                startTime: w.startTime,
-                                endTime: e.target.value,
-                                guestPrice: w.guestPrice,
-                              });
-                          }}
-                        />
+
+                    <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-end gap-4">
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor={`start-${w.meal}`}
+                          className="text-xs font-semibold text-muted-foreground"
+                        >
+                          Start Time
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id={`start-${w.meal}`}
+                            type="time"
+                            defaultValue={w.startTime}
+                            className="h-11 w-full sm:w-28 bg-muted/30 border-transparent focus:bg-background rounded-xl transition-all"
+                            onBlur={(e) => {
+                              if (e.target.value !== w.startTime)
+                                updateWindowM.mutate({
+                                  meal: w.meal,
+                                  startTime: e.target.value,
+                                  endTime: w.endTime,
+                                  guestPrice: w.guestPrice,
+                                });
+                            }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 ml-1">
-                        Guest Price (₹)
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          type="number"
-                          defaultValue={w.guestPrice !== undefined ? w.guestPrice : 120}
-                          className="h-11 w-full sm:w-28 bg-muted/30 border-transparent focus:bg-background rounded-xl transition-all font-semibold"
-                          onBlur={(e) => {
-                            const val = parseInt(e.target.value);
-                            if (!isNaN(val) && val !== w.guestPrice)
-                              updateWindowM.mutate({
-                                meal: w.meal,
-                                startTime: w.startTime,
-                                endTime: w.endTime,
-                                guestPrice: val,
-                              });
-                          }}
-                        />
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor={`end-${w.meal}`}
+                          className="text-xs font-semibold text-muted-foreground"
+                        >
+                          End Time
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id={`end-${w.meal}`}
+                            type="time"
+                            defaultValue={w.endTime}
+                            className="h-11 w-full sm:w-28 bg-muted/30 border-transparent focus:bg-background rounded-xl transition-all"
+                            onBlur={(e) => {
+                              if (e.target.value !== w.endTime)
+                                updateWindowM.mutate({
+                                  meal: w.meal,
+                                  startTime: w.startTime,
+                                  endTime: e.target.value,
+                                  guestPrice: w.guestPrice,
+                                });
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor={`price-${w.meal}`}
+                          className="text-xs font-semibold text-muted-foreground"
+                        >
+                          Guest Price (₹)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id={`price-${w.meal}`}
+                            type="number"
+                            defaultValue={w.guestPrice !== undefined ? w.guestPrice : 120}
+                            className="h-11 w-full sm:w-28 bg-muted/30 border-transparent focus:bg-background rounded-xl transition-all font-semibold"
+                            onBlur={(e) => {
+                              const val = parseInt(e.target.value);
+                              if (!isNaN(val) && val !== w.guestPrice)
+                                updateWindowM.mutate({
+                                  meal: w.meal,
+                                  startTime: w.startTime,
+                                  endTime: w.endTime,
+                                  guestPrice: val,
+                                });
+                            }}
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
+              );
+            })}
+          </div>
+        </Card>
+      </ModuleRead>
       <AddPlanDialog open={adding} onOpenChange={setAdding} onSaved={invalidate} />
       {editing && (
         <EditPlanDialog
@@ -311,7 +334,6 @@ function PlanConfigPage() {
         onConfirm={() => {
           if (deletingPlan) {
             deletePlanM.mutate(deletingPlan.planId);
-            setDeletingPlan(null);
           }
         }}
         title="Delete Plan?"
@@ -323,7 +345,7 @@ function PlanConfigPage() {
         confirmText="Delete"
         isPending={deletePlanM.isPending}
       />
-    </div>
+    </ModulePage>
   );
 }
 
@@ -363,28 +385,30 @@ function AddPlanDialog({
       setDuration("1");
       setDietType("Veg");
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e) => toast.error(e?.message ?? "Failed"),
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg w-[95vw] rounded-2xl">
+      <AdminDialogContent className="sm:max-w-lg w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Add New Plan</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Plan ID (e.g. VIP_30)</Label>
+              <Label htmlFor="add-plan-plan-id-e-g-vip-30">Plan ID (e.g. VIP_30)</Label>
               <Input
+                id="add-plan-plan-id-e-g-vip-30"
                 placeholder="VIP_30"
                 value={planId}
                 onChange={(e) => setPlanId(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label>Label (Display Name)</Label>
+              <Label htmlFor="add-plan-label-display-name">Label (Display Name)</Label>
               <Input
+                id="add-plan-label-display-name"
                 placeholder="Premium Plan"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
@@ -393,8 +417,9 @@ function AddPlanDialog({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Price for duration (₹)</Label>
+              <Label htmlFor="add-plan-price-for-duration">Price for duration (₹)</Label>
               <Input
+                id="add-plan-price-for-duration"
                 type="number"
                 placeholder="2500"
                 value={price}
@@ -402,8 +427,9 @@ function AddPlanDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label>Duration (Months)</Label>
+              <Label htmlFor="add-plan-duration-months">Duration (Months)</Label>
               <Input
+                id="add-plan-duration-months"
                 type="number"
                 min="1"
                 max="12"
@@ -414,7 +440,7 @@ function AddPlanDialog({
           </div>
           <div className="space-y-2">
             <Label>Diet Type</Label>
-            <Select value={dietType} onValueChange={(v: any) => setDietType(v)}>
+            <Select value={dietType} onValueChange={(v) => setDietType(v as typeof dietType)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select Diet Type" />
               </SelectTrigger>
@@ -453,7 +479,7 @@ function AddPlanDialog({
             {createM.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create Plan
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
     </Dialog>
   );
 }
@@ -489,28 +515,34 @@ function EditPlanDialog({
       onSaved();
       onClose();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e) => toast.error(e?.message ?? "Failed"),
   });
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg w-[95vw] rounded-2xl">
+      <AdminDialogContent className="sm:max-w-lg w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Edit {plan.label}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label>Label</Label>
-            <Input value={label} onChange={(e) => setLabel(e.target.value)} />
+            <Label htmlFor="edit-plan-label">Label</Label>
+            <Input id="edit-plan-label" value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Price for duration (₹)</Label>
-              <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} />
+              <Label htmlFor="edit-plan-price-for-duration">Price for duration (₹)</Label>
+              <Input
+                id="edit-plan-price-for-duration"
+                type="number"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+              />
             </div>
             <div className="space-y-2">
-              <Label>Duration (Months)</Label>
+              <Label htmlFor="edit-plan-duration-months">Duration (Months)</Label>
               <Input
+                id="edit-plan-duration-months"
                 type="number"
                 min="1"
                 max="12"
@@ -521,7 +553,7 @@ function EditPlanDialog({
           </div>
           <div className="space-y-2">
             <Label>Diet Type</Label>
-            <Select value={dietType} onValueChange={(v: any) => setDietType(v)}>
+            <Select value={dietType} onValueChange={(v) => setDietType(v as typeof dietType)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select Diet Type" />
               </SelectTrigger>
@@ -570,7 +602,7 @@ function EditPlanDialog({
             </Button>
           </div>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
     </Dialog>
   );
 }

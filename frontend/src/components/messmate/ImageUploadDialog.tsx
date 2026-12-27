@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect, type RefObject } from "react";
+import { useState, useRef, useCallback, useEffect, useId, type RefObject } from "react";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +33,7 @@ export function ImageUploadDialog({
   const [activeTab, setActiveTab] = useState<"camera" | "upload">("camera");
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const feedbackId = useId();
   const [feedback, setFeedback] = useState("");
   const [cameraUnavailable, setCameraUnavailable] = useState(false);
   const activeUpload = useRef<AbortController | null>(null);
@@ -60,7 +61,7 @@ export function ImageUploadDialog({
     const file = e.target.files?.[0];
     if (file) {
       setFeedback("");
-      if (registration && file.type && !file.type.startsWith("image/")) {
+      if (file.type && !file.type.startsWith("image/")) {
         setFeedback("Choose an image file.");
         return;
       }
@@ -136,7 +137,7 @@ export function ImageUploadDialog({
       const data = await response.json();
 
       if (controller?.signal.aborted) return;
-      if (registration && (typeof data?.secure_url !== "string" || !data.secure_url.trim())) {
+      if (typeof data?.secure_url !== "string" || !data.secure_url.trim()) {
         throw new Error("No photo was returned. Please try saving it again.");
       }
       if (!registration) toast.success("Image uploaded successfully!");
@@ -146,7 +147,6 @@ export function ImageUploadDialog({
       if (controller?.signal.aborted) return;
       const message = error instanceof Error ? error.message : "Failed to save image.";
       setFeedback(message);
-      if (!registration) toast.error(message);
     } finally {
       activeUpload.current = null;
       setIsUploading(false);
@@ -157,7 +157,7 @@ export function ImageUploadDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) closeDialog();
+        if (!open && (registration || !isUploading)) closeDialog();
       }}
     >
       <DialogContent
@@ -223,16 +223,15 @@ export function ImageUploadDialog({
                     className="w-full h-full object-cover"
                   />
                 </div>
-                {registration && cameraUnavailable && (
-                  <p className="auth-note" role="status">
+                {cameraUnavailable && (
+                  <p
+                    className={registration ? "auth-note" : "text-sm text-muted-foreground"}
+                    role="status"
+                  >
                     Camera unavailable. Use Upload to choose a photo.
                   </p>
                 )}
-                <Button
-                  className="w-full"
-                  disabled={registration && cameraUnavailable}
-                  onClick={handleCapture}
-                >
+                <Button className="w-full" disabled={cameraUnavailable} onClick={handleCapture}>
                   <Camera className="mr-2 h-4 w-4" />
                   Capture Photo
                 </Button>
@@ -247,6 +246,8 @@ export function ImageUploadDialog({
                   <Input
                     type="file"
                     aria-label="Choose a profile photo"
+                    aria-describedby={feedback ? feedbackId : undefined}
+                    aria-invalid={feedback ? true : undefined}
                     accept="image/*"
                     onChange={handleFileUpload}
                     className="cursor-pointer"
@@ -257,8 +258,12 @@ export function ImageUploadDialog({
           )}
         </div>
 
-        {registration && feedback && (
-          <p className="auth-error" role="alert">
+        {feedback && (
+          <p
+            id={feedbackId}
+            className={registration ? "auth-error" : "text-sm text-destructive"}
+            role="alert"
+          >
             {feedback}
           </p>
         )}

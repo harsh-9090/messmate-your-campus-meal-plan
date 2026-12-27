@@ -1,3 +1,21 @@
+import { AdminDialogContent } from "@/components/admin/AdminDialog";
+import {
+  RecordSearch,
+  RecordPagination,
+  TextField,
+  StatusBadge,
+  SortDirection,
+  EmptyRecords,
+} from "@/components/admin/RecordControls";
+import { Table } from "@/components/ui/table";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import React, { Suspense, lazy, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +27,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
-  DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
@@ -25,7 +42,21 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-import { Search, Plus, RefreshCw, Trash2, Edit3, Loader2, Download, CreditCard, Gift, FileText, UserX, UserCheck, AlertTriangle } from "lucide-react";
+import {
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Edit3,
+  Loader2,
+  Download,
+  CreditCard,
+  Gift,
+  FileText,
+  UserX,
+  UserCheck,
+  AlertTriangle,
+} from "lucide-react";
 import { PlanBadge, PlanIcons } from "@/components/messmate/PlanBadge";
 import {
   todayISO,
@@ -43,13 +74,17 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { ConfirmDialog } from "@/components/messmate/ConfirmDialog";
 import { useSSE } from "@/lib/messmate/useSSE";
 const ViewMemberDialog = lazy(() =>
-  import("@/components/messmate/MemberAdminDialogs").then((m) => ({ default: m.ViewMemberDialog }))
+  import("@/components/messmate/MemberAdminDialogs").then((m) => ({ default: m.ViewMemberDialog })),
 );
 const RenewMemberDialog = lazy(() =>
-  import("@/components/messmate/MemberAdminDialogs").then((m) => ({ default: m.RenewMemberDialog }))
+  import("@/components/messmate/MemberAdminDialogs").then((m) => ({
+    default: m.RenewMemberDialog,
+  })),
 );
 const RecordPaymentDialog = lazy(() =>
-  import("@/components/messmate/MemberAdminDialogs").then((m) => ({ default: m.RecordPaymentDialog }))
+  import("@/components/messmate/MemberAdminDialogs").then((m) => ({
+    default: m.RecordPaymentDialog,
+  })),
 );
 
 import { PAYMENT_METHODS } from "@/lib/messmate/constants";
@@ -65,27 +100,28 @@ function BirthdayCard({ birthdays }: { birthdays: Member[] }) {
   const namesText = expanded
     ? birthdays.map((m) => m.name).join(", ")
     : birthdays.length > 3
-      ? `${birthdays.slice(0, 3).map((m) => m.name).join(", ")} `
+      ? `${birthdays
+          .slice(0, 3)
+          .map((m) => m.name)
+          .join(", ")} `
       : birthdays.map((m) => m.name).join(", ");
 
   return (
-    <Card className="bg-gradient-to-r from-pink-500/10 to-rose-500/10 border-pink-500/20 p-4 animate-in fade-in slide-in-from-top-4">
+    <Card className="bg-secondary/50 p-4">
       <div className="flex items-start gap-4">
-        <div className="h-10 w-10 rounded-full bg-pink-500/20 flex items-center justify-center shrink-0">
-          <Gift className="h-5 w-5 text-pink-600" />
+        <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center shrink-0">
+          <Gift className="h-5 w-5 text-primary" />
         </div>
         <div>
           <h3 className="font-semibold text-pink-800 dark:text-pink-300">Today's Birthdays 🎂</h3>
           <p className="text-sm text-pink-700/80 dark:text-pink-400/80 mt-1">
             Wish a happy birthday to:{" "}
-            <span className="font-medium text-pink-900 dark:text-pink-200">
-              {namesText}
-            </span>
+            <span className="font-medium text-pink-900 dark:text-pink-200">{namesText}</span>
             {birthdays.length > 3 && !expanded && (
               <button
                 type="button"
                 onClick={() => setExpanded(true)}
-                className="font-semibold text-pink-600 dark:text-pink-300 hover:underline active:opacity-70 transition-opacity"
+                className="font-semibold text-primary dark:text-pink-300 hover:underline active:opacity-70 transition-opacity"
               >
                 and {birthdays.length - 3} others
               </button>
@@ -96,7 +132,7 @@ function BirthdayCard({ birthdays }: { birthdays: Member[] }) {
                 <button
                   type="button"
                   onClick={() => setExpanded(false)}
-                  className="font-semibold text-pink-600 dark:text-pink-300 hover:underline active:opacity-70 transition-opacity"
+                  className="font-semibold text-primary dark:text-pink-300 hover:underline active:opacity-70 transition-opacity"
                 >
                   (show less)
                 </button>
@@ -114,7 +150,9 @@ function MembersPage() {
   const isMobile = useIsMobile();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"all" | "active" | "expired" | "unpaid" | "pending" | "left">("all");
+  const [status, setStatus] = useState<
+    "all" | "active" | "expired" | "unpaid" | "pending" | "left"
+  >("all");
   const [planFilter, setPlanFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"created_at" | "member_id" | "expiry_date">("created_at");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
@@ -148,12 +186,14 @@ function MembersPage() {
       }),
   });
   const plansQ = useQuery({ queryKey: ["plans"], queryFn: () => configApi.listPlans() });
-  const birthdaysQ = useQuery({ queryKey: ["birthdaysToday"], queryFn: () => membersApi.getBirthdaysToday() });
+  const birthdaysQ = useQuery({
+    queryKey: ["birthdaysToday"],
+    queryFn: () => membersApi.getBirthdaysToday(),
+  });
 
-  const members = membersQ.data?.items ?? [];
+  const members = useMemo(() => membersQ.data?.items ?? [], [membersQ.data?.items]);
   const plans = plansQ.data ?? [];
   const total = membersQ.data?.total ?? 0;
-  const totalPages = Math.ceil(total / 50);
 
   // Only expired members can be selected for left mess
   const expiredMembersOnPage = useMemo(() => {
@@ -196,7 +236,7 @@ function MembersPage() {
     setSelectedIds(new Set());
     setPage(1);
   };
-  const handleStatus = (v: any) => {
+  const handleStatus = (v: typeof status) => {
     setStatus(v);
     setSelectedIds(new Set());
     if (v === "expired") {
@@ -228,8 +268,8 @@ function MembersPage() {
       ]);
       exportDuesPdf(dues || []);
       toast.success("Expired & Dues PDF downloaded successfully!");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to export Dues PDF");
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Failed to export Dues PDF");
     } finally {
       setExportingPdf(false);
     }
@@ -238,7 +278,6 @@ function MembersPage() {
   const handleExportCSV = async () => {
     setExporting(true);
     try {
-      // @ts-ignore
       const blob = await membersApi.exportCsv();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -249,8 +288,10 @@ function MembersPage() {
       a.remove();
       window.URL.revokeObjectURL(url);
       toast.success("Members data exported successfully!");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to export member records");
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message ? err.message : "Failed to export member records",
+      );
     } finally {
       setExporting(false);
     }
@@ -279,7 +320,7 @@ function MembersPage() {
       setLeaveReason("");
       invalidate();
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast.error(err.message || "Failed to mark member as left");
     },
   });
@@ -290,7 +331,7 @@ function MembersPage() {
       setReactivatingMember(null);
       invalidate();
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast.error(err.message || "Failed to reactivate member");
     },
   });
@@ -304,22 +345,82 @@ function MembersPage() {
       setBulkLeaveReason("");
       invalidate();
     },
-    onError: (err: any) => {
+    onError: (err) => {
       toast.error(err.message || "Failed to mark selected members as left mess");
     },
   });
 
+  function memberActions(member: Member, expired: boolean, canRenew: boolean) {
+    return (
+      <div onClick={(event) => event.stopPropagation()}>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="outline" aria-label={`Actions for ${member.name}`}>
+              Actions <MoreHorizontal size={16} aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" aria-label={`Actions for ${member.name}`}>
+            <DropdownMenuItem onSelect={() => setEditing(member)}>
+              <Edit3 />
+              Edit member
+            </DropdownMenuItem>
+            {!member.isLeft && !member.subscription.isPaid && (
+              <DropdownMenuItem onSelect={() => setPaying(member)}>
+                <CreditCard />
+                Record payment
+              </DropdownMenuItem>
+            )}
+            {!member.isLeft && (
+              <DropdownMenuItem
+                disabled={!canRenew}
+                title={!canRenew ? "Available within two days of expiry" : undefined}
+                onSelect={() => setRenewing(member)}
+              >
+                <RefreshCw />
+                Renew membership
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+            {member.isLeft ? (
+              <DropdownMenuItem onSelect={() => setReactivatingMember(member)}>
+                <UserCheck />
+                Reactivate member
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                disabled={!expired}
+                title={!expired ? "Available for expired memberships" : undefined}
+                onSelect={() => {
+                  setLeavingMember(member);
+                  setLeaveReason("");
+                }}
+              >
+                <UserX />
+                Mark as left mess
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              className="text-destructive"
+              onSelect={() => setDeletingMember(member)}
+            >
+              <Trash2 />
+              Delete permanently
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
+  }
+
   const birthdays = birthdaysQ.data ?? [];
 
   return (
-    <div className="space-y-5 p-6 md:p-8">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold">Members</h1>
-          <p className="text-sm text-muted-foreground">
-            {membersQ.isLoading ? "Loading…" : `${total} member${total === 1 ? "" : "s"}`}
-          </p>
-        </div>
+    <ModulePage
+      title="Members"
+      description={
+        membersQ.data ? `${total} matching member${total === 1 ? "" : "s"}` : "Membership directory"
+      }
+      actions={
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2 w-full sm:w-auto">
             <Button
@@ -357,26 +458,23 @@ function MembersPage() {
             <Plus className="mr-1.5 h-4 w-4" /> Add Member
           </Button>
         </div>
-      </header>
-
-      {birthdays.length > 0 && (
-        <BirthdayCard birthdays={birthdays} />
-      )}
+      }
+    >
+      <ModuleRead query={plansQ} label="Subscription plans" />
+      {birthdays.length > 0 && <BirthdayCard birthdays={birthdays} />}
 
       <Card className="p-4 md:p-5">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative w-full sm:w-auto sm:min-w-64 sm:flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="pl-9 w-full"
-              placeholder="Search name or ID…"
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
-            />
-          </div>
+        <div className="module-filter">
+          <RecordSearch
+            label="Search name or ID"
+            placeholder="Search name or ID…"
+            className="relative w-full sm:w-auto sm:min-w-64 sm:flex-1"
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+          />
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2">
-            <Select value={status} onValueChange={(v: any) => handleStatus(v)}>
-              <SelectTrigger className="w-full sm:w-[140px]">
+            <Select value={status} onValueChange={(v) => handleStatus(v as typeof status)}>
+              <SelectTrigger aria-label="Membership status" className="w-full sm:w-[140px]">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -390,7 +488,7 @@ function MembersPage() {
             </Select>
 
             <Select value={planFilter} onValueChange={handlePlanFilter}>
-              <SelectTrigger className="w-full sm:w-[160px]">
+              <SelectTrigger aria-label="Subscription plan" className="w-full sm:w-[160px]">
                 <SelectValue placeholder="Filter by Plan" />
               </SelectTrigger>
               <SelectContent>
@@ -407,13 +505,14 @@ function MembersPage() {
               <Select
                 value={`${sortBy}-${sortOrder}`}
                 onValueChange={(val) => {
-                  const [by, order] = val.split("-") as [any, any];
+                  const [by, order] = val.split("-") as [typeof sortBy, typeof sortOrder];
                   setSortBy(by);
                   setSortOrder(order);
                   setPage(1);
                 }}
               >
-                <SelectTrigger className="w-full sm:w-[185px]">
+                <SelectTrigger aria-label="Sort members" className="w-full sm:w-[185px]">
+                  <SortDirection order={sortOrder} />
                   <SelectValue placeholder="Sort By" />
                 </SelectTrigger>
                 <SelectContent>
@@ -432,7 +531,7 @@ function MembersPage() {
 
       {/* Floating Sticky Bulk Actions Bar */}
       {selectedIds.size > 0 && (
-        <div className="sticky top-4 z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-card/95 backdrop-blur-md p-4 shadow-lg animate-in fade-in slide-in-from-top-2">
+        <div className="module-sticky sticky z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-card/95 backdrop-blur-md p-4 shadow-lg animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center gap-2.5">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-600 text-xs font-bold text-white shadow-sm">
               {selectedIds.size}
@@ -470,68 +569,49 @@ function MembersPage() {
         </div>
       )}
 
-      <Card className="overflow-hidden">
-        {isMobile ? (
-          /* Mobile Card View */
-          <div className="grid grid-cols-1 gap-4 p-4">
-            {membersQ.isLoading && (
-              <div className="space-y-4 py-2">
-                {[1, 2, 3].map((n) => (
-                  <div key={n} className="p-4 border rounded-2xl space-y-3 bg-muted/20 animate-pulse">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-full bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        <div className="space-y-1.5">
-                          <div className="h-4 w-28 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                          <div className="h-3 w-16 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        </div>
-                      </div>
-                      <div className="h-6 w-16 rounded-full bg-emerald-950/10 dark:bg-emerald-950/20" />
-                    </div>
-                    <div className="border-t pt-3 flex justify-between">
-                      <div className="h-4 w-20 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                      <div className="h-4 w-12 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {membersQ.isError && (
-              <div className="py-10 text-center text-destructive font-medium">
-                Failed to load members. Please try again.
-              </div>
-            )}
-            {!membersQ.isLoading && !membersQ.isError && members.length === 0 && (
-              <div className="py-8 text-center text-sm text-muted-foreground">No members found</div>
-            )}
-            {!membersQ.isLoading && !membersQ.isError && expiredMembersOnPage.length > 0 && (
-              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-muted/40 border text-xs">
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="selectAllExpiredMobile"
-                    checked={expiredMembersOnPage.every((m) => selectedIds.has(m.memberId))}
-                    onCheckedChange={(checked) => toggleAllExpired(!!checked)}
-                  />
-                  <label htmlFor="selectAllExpiredMobile" className="font-medium cursor-pointer text-foreground select-none">
-                    Select All Expired ({expiredMembersOnPage.length})
-                  </label>
+      <ModuleRead query={membersQ} label="Member directory">
+        <Card className="overflow-hidden">
+          {isMobile ? (
+            /* Mobile Card View */
+            <div className="module-record-list">
+              {members.length === 0 && (
+                <div className="py-8 text-center text-sm text-muted-foreground">
+                  <EmptyRecords>No members found</EmptyRecords>
                 </div>
-                {selectedIds.size > 0 && (
-                  <span className="font-semibold text-amber-600 dark:text-amber-400">
-                    {selectedIds.size} selected
-                  </span>
-                )}
-              </div>
-            )}
-            {!membersQ.isLoading &&
-              !membersQ.isError &&
-              members.map((m) => {
+              )}
+              {expiredMembersOnPage.length > 0 && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-muted/40 border text-xs">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="selectAllExpiredMobile"
+                      checked={expiredMembersOnPage.every((m) => selectedIds.has(m.memberId))}
+                      onCheckedChange={(checked) => toggleAllExpired(!!checked)}
+                    />
+                    <label
+                      htmlFor="selectAllExpiredMobile"
+                      className="font-medium cursor-pointer text-foreground select-none"
+                    >
+                      Select All Expired ({expiredMembersOnPage.length})
+                    </label>
+                  </div>
+                  {selectedIds.size > 0 && (
+                    <span className="font-semibold text-amber-600 dark:text-amber-400">
+                      {selectedIds.size} selected
+                    </span>
+                  )}
+                </div>
+              )}
+              {members.map((m) => {
                 const left = daysRemaining(m.subscription.endDate);
                 const expired = left < 0;
                 const canRenew = expired || left <= 2;
-                const startsIn = m.subscription.startDate ? daysRemaining(m.subscription.startDate) : 0;
+                const startsIn = m.subscription.startDate
+                  ? daysRemaining(m.subscription.startDate)
+                  : 0;
                 const startsInFuture = startsIn > 0;
-                const planDietType = plans.find((p) => p.planId === m.subscription.planId)?.dietType;
+                const planDietType = plans.find(
+                  (p) => p.planId === m.subscription.planId,
+                )?.dietType;
                 return (
                   <div
                     key={m.memberId}
@@ -553,16 +633,29 @@ function MembersPage() {
                             />
                           </div>
                         ) : (
-                          <div onClick={(e) => e.stopPropagation()} className="pt-0.5" title={m.isLeft ? "Already left mess" : "Only expired members can be selected"}>
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="pt-0.5"
+                            title={
+                              m.isLeft
+                                ? "Already left mess"
+                                : "Only expired members can be selected"
+                            }
+                          >
                             <Checkbox
                               disabled
+                              aria-label="Member cannot be selected"
                               className="shrink-0 opacity-25 cursor-not-allowed"
                             />
                           </div>
                         )}
                         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground overflow-hidden">
                           {m.photoUrl ? (
-                            <img src={m.photoUrl} alt={m.name} className="w-full h-full object-cover" />
+                            <img
+                              src={m.photoUrl}
+                              alt={m.name}
+                              className="w-full h-full object-cover"
+                            />
                           ) : (
                             (m.name || "U")
                               .split(" ")
@@ -572,7 +665,16 @@ function MembersPage() {
                           )}
                         </div>
                         <div>
-                          <div className="font-semibold leading-tight">{m.name}</div>
+                          <button
+                            type="button"
+                            className="font-semibold leading-tight text-left hover:underline"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setViewingMember(m);
+                            }}
+                          >
+                            {m.name}
+                          </button>
                           <div className="text-xs text-muted-foreground">
                             {m.memberId}
                             {m.mobile && (
@@ -580,6 +682,7 @@ function MembersPage() {
                                 {" · "}
                                 <a
                                   href={`tel:${m.mobile}`}
+                                  onClick={(event) => event.stopPropagation()}
                                   className="hover:underline hover:text-primary transition-colors inline-flex items-center"
                                 >
                                   📞 {m.mobile}
@@ -591,33 +694,17 @@ function MembersPage() {
                       </div>
                       <div className="flex flex-col items-end gap-1">
                         {m.isLeft ? (
-                          <Badge
-                            variant="outline"
-                            className="border-zinc-500 text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800"
-                          >
-                            Left Mess
-                          </Badge>
+                          <StatusBadge tone="neutral">Left Mess</StatusBadge>
                         ) : (
                           <>
-                            {!m.isActive && (
-                              <Badge
-                                variant="outline"
-                                className="border-amber-500 text-amber-500 bg-amber-50"
-                              >
-                                Pending
-                              </Badge>
-                            )}
+                            {!m.isActive && <StatusBadge tone="warning">Pending</StatusBadge>}
                             {m.isActive && !m.subscription.isPaid && (
                               <div className="text-right">
-                                <Badge
-                                  variant="destructive"
-                                  className={cn(
-                                    m.subscription.amountPaid > 0 &&
-                                    "bg-orange-500 hover:bg-orange-600 border-orange-500",
-                                  )}
+                                <StatusBadge
+                                  tone={m.subscription.amountPaid > 0 ? "warning" : "error"}
                                 >
                                   {m.subscription.amountPaid > 0 ? "Partial" : "Unpaid"}
-                                </Badge>
+                                </StatusBadge>
                                 {m.subscription.dueAmount > 0 && (
                                   <div className="mt-1 text-[10px] font-medium text-destructive">
                                     Due: ₹{m.subscription.dueAmount}
@@ -626,13 +713,13 @@ function MembersPage() {
                               </div>
                             )}
                             {m.isActive && expired && (
-                              <Badge variant="destructive">Expired</Badge>
+                              <StatusBadge tone="error">Expired</StatusBadge>
                             )}
                             {m.isActive && startsInFuture && (
-                              <Badge className="bg-blue-500 hover:bg-blue-600 text-white border-blue-500">Starts Soon</Badge>
+                              <StatusBadge tone="info">Starts Soon</StatusBadge>
                             )}
                             {m.isActive && m.subscription.isPaid && !expired && !startsInFuture && (
-                              <Badge className="bg-success text-success-foreground">Active</Badge>
+                              <StatusBadge tone="success">Active</StatusBadge>
                             )}
                           </>
                         )}
@@ -646,98 +733,49 @@ function MembersPage() {
                           m.isLeft && "text-muted-foreground",
                           !m.isLeft && expired && "text-destructive",
                           !m.isLeft && !expired && !startsInFuture && left <= 3 && "text-warning",
-                          !m.isLeft && !expired && !startsInFuture && left > 3 && "text-muted-foreground",
-                          !m.isLeft && startsInFuture && "text-blue-500"
+                          !m.isLeft &&
+                            !expired &&
+                            !startsInFuture &&
+                            left > 3 &&
+                            "text-muted-foreground",
+                          !m.isLeft && startsInFuture && "text-blue-500",
                         )}
                       >
                         {m.isLeft
-                          ? (m.leftAt ? `Left on ${formatDate(m.leftAt)}` : "Left Mess")
-                          : (m.subscription.endDate || m.createdAt)
-                          ? (expired ? `Expired ${-left}d ago` : startsInFuture ? `Starts in ${startsIn}d` : `${left}d remaining`)
-                          : "No active plan"}
+                          ? m.leftAt
+                            ? `Left on ${formatDate(m.leftAt)}`
+                            : "Left Mess"
+                          : m.subscription.endDate || m.createdAt
+                            ? expired
+                              ? `Expired ${-left}d ago`
+                              : startsInFuture
+                                ? `Starts in ${startsIn}d`
+                                : `${left}d remaining`
+                            : "No active plan"}
                       </div>
-                      <div className="flex justify-end gap-2">
-                        {!m.isLeft && !m.subscription.isPaid && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 w-8 p-0 border-primary text-primary hover:bg-primary/10"
-                            onClick={(e) => { e.stopPropagation(); setPaying(m); }}
-                            title="Record Payment"
-                          >
-                            <CreditCard className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 w-8 p-0"
-                          onClick={(e) => { e.stopPropagation(); setEditing(m); }}
-                          title="Edit"
-                        >
-                          <Edit3 className="h-4 w-4" />
-                        </Button>
-                        {!m.isLeft && (
-                          <div title={!canRenew ? "Can only renew when expired or within 2 days of expiration" : undefined}>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 w-8 p-0"
-                              onClick={(e) => { e.stopPropagation(); setRenewing(m); }}
-                              disabled={!canRenew}
-                              title="Renew"
-                            >
-                              <RefreshCw className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        )}
-                        {m.isLeft ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 w-8 p-0 border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                            onClick={(e) => { e.stopPropagation(); setReactivatingMember(m); }}
-                            title="Reactivate Member"
-                          >
-                            <UserCheck className="h-4 w-4" />
-                          </Button>
-                        ) : (
-                          <div title={!expired ? "Member must be expired before marking as left mess" : undefined}>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 w-8 p-0 border-amber-500/60 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 disabled:opacity-40 disabled:cursor-not-allowed"
-                              onClick={(e) => { e.stopPropagation(); setLeavingMember(m); setLeaveReason(""); }}
-                              disabled={!expired}
-                              title={expired ? "Discontinue / Left Mess" : undefined}
-                            >
-                              <UserX className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 w-8 p-0 border-destructive text-destructive hover:bg-destructive/10"
-                          onClick={(e) => { e.stopPropagation(); setDeletingMember(m); }}
-                          title="Delete Permanently"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+                      {memberActions(m, expired, canRenew)}
                     </div>
                   </div>
                 );
               })}
-          </div>
-        ) : (
-          /* Desktop Table View */
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            </div>
+          ) : (
+            /* Desktop Table View */
+            <Table
+              regionLabel="Members table"
+              containerClassName="overflow-x-auto"
+              className="w-full text-sm"
+            >
               <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="w-10 px-4 py-3 text-left">
-                    <div title={expiredMembersOnPage.length === 0 ? "No expired members to select on this page" : "Select all expired members on page"}>
+                    <div
+                      title={
+                        expiredMembersOnPage.length === 0
+                          ? "No expired members to select on this page"
+                          : "Select all expired members on page"
+                      }
+                    >
                       <Checkbox
                         checked={
                           expiredMembersOnPage.length > 0 &&
@@ -745,352 +783,244 @@ function MembersPage() {
                         }
                         onCheckedChange={(checked) => toggleAllExpired(!!checked)}
                         disabled={expiredMembersOnPage.length === 0}
-                        aria-label="Select all expired members"
+                        aria-label="Select expired members on this page"
                       />
                     </div>
                   </th>
-                  <th className="px-4 py-3 text-left">Member</th>
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortBy === "member_id"
+                        ? sortOrder === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : undefined
+                    }
+                    className="px-4 py-3 text-left"
+                  >
+                    Member {sortBy === "member_id" && <SortDirection order={sortOrder} />}
+                  </th>
                   <th className="px-4 py-3 text-left">Plan</th>
                   <th className="px-4 py-3 text-left">Meals</th>
                   <th className="px-4 py-3 text-left">Start</th>
-                  <th className="px-4 py-3 text-left">Expiry</th>
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortBy === "expiry_date"
+                        ? sortOrder === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : undefined
+                    }
+                    className="px-4 py-3 text-left"
+                  >
+                    Expiry {sortBy === "expiry_date" && <SortDirection order={sortOrder} />}
+                  </th>
                   <th className="px-4 py-3 text-left">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {membersQ.isLoading && (
-                  <>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <tr key={n} className="border-t animate-pulse">
-                        <td className="w-10 px-4 py-4">
-                          <div className="h-4 w-4 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-8 w-8 rounded-full bg-emerald-950/10 dark:bg-emerald-950/20" />
-                            <div className="space-y-1">
-                              <div className="h-4 w-24 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                              <div className="h-3 w-16 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="h-4 w-28 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="h-4 w-12 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="h-4.5 w-16 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="h-4 w-16 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="h-6 w-16 rounded-full bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        </td>
-                        <td className="px-4 py-4 text-right">
-                          <div className="ml-auto h-8 w-16 rounded bg-emerald-950/10 dark:bg-emerald-950/20" />
-                        </td>
-                      </tr>
-                    ))}
-                  </>
-                )}
-                {membersQ.isError && (
-                  <tr>
-                    <td colSpan={8} className="py-10 text-center text-destructive font-medium">
-                      Failed to load members. Please try again.
-                    </td>
-                  </tr>
-                )}
-                {!membersQ.isLoading &&
-                  !membersQ.isError &&
-                  members.map((m) => {
-                    const left = daysRemaining(m.subscription.endDate);
-                    const expired = left < 0;
-                    const canRenew = expired || left <= 2;
-                    const startsIn = m.subscription.startDate ? daysRemaining(m.subscription.startDate) : 0;
-                    const startsInFuture = startsIn > 0;
-                    const planDietType = plans.find((p) => p.planId === m.subscription.planId)?.dietType;
-                    return (
-                      <tr
-                        key={m.memberId}
-                        className={cn(
-                          "border-t hover:bg-muted/30 transition-colors cursor-pointer",
-                          selectedIds.has(m.memberId) && "bg-amber-500/5 hover:bg-amber-500/10",
-                        )}
-                        onClick={() => setViewingMember(m)}
-                      >
-                        <td className="w-10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                          {expired && !m.isLeft ? (
+                {members.map((m) => {
+                  const left = daysRemaining(m.subscription.endDate);
+                  const expired = left < 0;
+                  const canRenew = expired || left <= 2;
+                  const startsIn = m.subscription.startDate
+                    ? daysRemaining(m.subscription.startDate)
+                    : 0;
+                  const startsInFuture = startsIn > 0;
+                  const planDietType = plans.find(
+                    (p) => p.planId === m.subscription.planId,
+                  )?.dietType;
+                  return (
+                    <tr
+                      key={m.memberId}
+                      className={cn(
+                        "border-t hover:bg-muted/30 transition-colors cursor-pointer",
+                        selectedIds.has(m.memberId) && "bg-amber-500/5 hover:bg-amber-500/10",
+                      )}
+                      onClick={() => setViewingMember(m)}
+                    >
+                      <td className="w-10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        {expired && !m.isLeft ? (
+                          <Checkbox
+                            checked={selectedIds.has(m.memberId)}
+                            onCheckedChange={(checked) => toggleOne(m.memberId, !!checked)}
+                            aria-label={`Select ${m.name}`}
+                          />
+                        ) : (
+                          <div
+                            title={
+                              m.isLeft
+                                ? "Member has already left mess"
+                                : "Only expired members can be selected"
+                            }
+                          >
                             <Checkbox
-                              checked={selectedIds.has(m.memberId)}
-                              onCheckedChange={(checked) => toggleOne(m.memberId, !!checked)}
-                              aria-label={`Select ${m.name}`}
+                              disabled
+                              className="opacity-25 cursor-not-allowed"
+                              aria-label="Cannot select active or already left member"
                             />
-                          ) : (
-                            <div title={m.isLeft ? "Member has already left mess" : "Only expired members can be selected"}>
-                              <Checkbox
-                                disabled
-                                className="opacity-25 cursor-not-allowed"
-                                aria-label="Cannot select active or already left member"
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="grid h-8 w-8 place-items-center rounded-full bg-accent text-[11px] font-bold text-accent-foreground overflow-hidden">
+                            {m.photoUrl ? (
+                              <img
+                                src={m.photoUrl}
+                                alt={m.name}
+                                className="w-full h-full object-cover"
                               />
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <div className="grid h-8 w-8 place-items-center rounded-full bg-accent text-[11px] font-bold text-accent-foreground overflow-hidden">
-                              {m.photoUrl ? (
-                                <img src={m.photoUrl} alt={m.name} className="w-full h-full object-cover" />
-                              ) : (
-                                (m.name || "U")
-                                  .split(" ")
-                                  .map((n) => n[0])
-                                  .slice(0, 2)
-                                  .join("")
+                            ) : (
+                              (m.name || "U")
+                                .split(" ")
+                                .map((n) => n[0])
+                                .slice(0, 2)
+                                .join("")
+                            )}
+                          </div>
+                          <div>
+                            <button
+                              type="button"
+                              className="font-medium leading-tight text-left hover:underline"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setViewingMember(m);
+                              }}
+                            >
+                              {m.name}
+                            </button>
+                            <div className="text-xs text-muted-foreground">
+                              {m.memberId}
+                              {m.mobile && (
+                                <>
+                                  {" · "}
+                                  <a
+                                    href={`tel:${m.mobile}`}
+                                    onClick={(event) => event.stopPropagation()}
+                                    className="hover:underline hover:text-primary transition-colors inline-flex items-center"
+                                  >
+                                    📞 {m.mobile}
+                                  </a>
+                                </>
                               )}
                             </div>
-                            <div>
-                              <div className="font-medium leading-tight">{m.name}</div>
-                              <div className="text-xs text-muted-foreground">
-                                {m.memberId}
-                                {m.mobile && (
-                                  <>
-                                    {" · "}
-                                    <a
-                                      href={`tel:${m.mobile}`}
-                                      className="hover:underline hover:text-primary transition-colors inline-flex items-center"
-                                    >
-                                      📞 {m.mobile}
-                                    </a>
-                                  </>
-                                )}
-                              </div>
-                            </div>
                           </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <PlanBadge
-                            planId={m.subscription.planId}
-                            label={m.subscription.planLabel}
-                            dietType={planDietType}
-                          />
-                        </td>
-                        <td className="px-4 py-3">
-                          <PlanIcons plan={m.subscription} />
-                        </td>
-                        <td className="px-4 py-3 text-xs">
-                          {formatDate(m.subscription.startDate || m.createdAt)}
-                        </td>
-                        <td
-                          className={cn(
-                            "px-4 py-3 text-xs",
-                            m.isLeft && "text-muted-foreground",
-                            !m.isLeft && expired && "text-destructive font-semibold",
-                            !m.isLeft &&
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <PlanBadge
+                          planId={m.subscription.planId}
+                          label={m.subscription.planLabel}
+                          dietType={planDietType}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <PlanIcons plan={m.subscription} />
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        {formatDate(m.subscription.startDate || m.createdAt)}
+                      </td>
+                      <td
+                        className={cn(
+                          "px-4 py-3 text-xs",
+                          m.isLeft && "text-muted-foreground",
+                          !m.isLeft && expired && "text-destructive font-semibold",
+                          !m.isLeft &&
                             !startsInFuture &&
                             left <= 3 &&
                             (m.subscription.endDate || m.createdAt) &&
                             "text-warning font-semibold",
-                            !m.isLeft && startsInFuture && "text-blue-500 font-semibold"
-                          )}
-                        >
-                          {m.isLeft ? (
-                            <div>
-                              <div className="font-medium text-foreground">{m.leftAt ? formatDate(m.leftAt) : "Left Mess"}</div>
-                              <div className="text-[10px] text-muted-foreground truncate max-w-[120px]" title={m.leftReason || undefined}>
-                                {m.leftReason || "Discontinued"}
-                              </div>
+                          !m.isLeft && startsInFuture && "text-blue-500 font-semibold",
+                        )}
+                      >
+                        {m.isLeft ? (
+                          <div>
+                            <div className="font-medium text-foreground">
+                              {m.leftAt ? formatDate(m.leftAt) : "Left Mess"}
                             </div>
+                            <div
+                              className="text-[10px] text-muted-foreground truncate max-w-[120px]"
+                              title={m.leftReason || undefined}
+                            >
+                              {m.leftReason || "Discontinued"}
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            {formatDate(m.subscription.endDate || addDaysISO(m.createdAt, 30))}
+                            {(m.subscription.endDate || m.createdAt) && (
+                              <div className="text-[10px] text-muted-foreground">
+                                {expired
+                                  ? `${-left}d ago`
+                                  : startsInFuture
+                                    ? `Starts in ${startsIn}d`
+                                    : `${left}d left`}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col items-start gap-1">
+                          {m.isLeft ? (
+                            <StatusBadge tone="neutral">Left Mess</StatusBadge>
                           ) : (
                             <>
-                              {formatDate(m.subscription.endDate || addDaysISO(m.createdAt, 30))}
-                              {(m.subscription.endDate || m.createdAt) && (
-                                <div className="text-[10px] text-muted-foreground">
-                                  {expired ? `${-left}d ago` : startsInFuture ? `Starts in ${startsIn}d` : `${left}d left`}
+                              {!m.isActive && <StatusBadge tone="warning">Pending</StatusBadge>}
+                              {m.isActive && !m.subscription.isPaid && (
+                                <div>
+                                  <StatusBadge
+                                    tone={m.subscription.amountPaid > 0 ? "warning" : "error"}
+                                  >
+                                    {m.subscription.amountPaid > 0 ? "Partial" : "Unpaid"}
+                                  </StatusBadge>
+                                  {m.subscription.dueAmount > 0 && (
+                                    <div className="mt-1 text-[10px] font-medium text-destructive">
+                                      Due: ₹{m.subscription.dueAmount}
+                                    </div>
+                                  )}
                                 </div>
                               )}
+                              {m.isActive && expired && (
+                                <StatusBadge tone="error">Expired</StatusBadge>
+                              )}
+                              {m.isActive && startsInFuture && (
+                                <StatusBadge tone="info">Starts Soon</StatusBadge>
+                              )}
+                              {m.isActive &&
+                                m.subscription.isPaid &&
+                                !expired &&
+                                !startsInFuture && <StatusBadge tone="success">Active</StatusBadge>}
                             </>
                           )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col items-start gap-1">
-                            {m.isLeft ? (
-                              <Badge
-                                variant="outline"
-                                className="border-zinc-500 text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800"
-                              >
-                                Left Mess
-                              </Badge>
-                            ) : (
-                              <>
-                                {!m.isActive && (
-                                  <Badge
-                                    variant="outline"
-                                    className="border-amber-500 text-amber-500 bg-amber-50"
-                                  >
-                                    Pending
-                                  </Badge>
-                                )}
-                                {m.isActive && !m.subscription.isPaid && (
-                                  <div>
-                                    <Badge
-                                      variant="destructive"
-                                      className={cn(
-                                        m.subscription.amountPaid > 0 &&
-                                        "bg-orange-500 hover:bg-orange-600 border-orange-500",
-                                      )}
-                                    >
-                                      {m.subscription.amountPaid > 0 ? "Partial" : "Unpaid"}
-                                    </Badge>
-                                    {m.subscription.dueAmount > 0 && (
-                                      <div className="mt-1 text-[10px] font-medium text-destructive">
-                                        Due: ₹{m.subscription.dueAmount}
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                                {m.isActive && expired && (
-                                  <Badge variant="destructive">Expired</Badge>
-                                )}
-                                {m.isActive && startsInFuture && (
-                                  <Badge className="bg-blue-500 hover:bg-blue-600 text-white border-blue-500">Starts Soon</Badge>
-                                )}
-                                {m.isActive && m.subscription.isPaid && !expired && !startsInFuture && (
-                                  <Badge className="bg-success text-success-foreground">Active</Badge>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex justify-end gap-1">
-                            {!m.isLeft && !m.subscription.isPaid && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="text-primary hover:text-primary hover:bg-primary/10"
-                                onClick={(e) => { e.stopPropagation(); setPaying(m); }}
-                                title="Record Payment"
-                              >
-                                <CreditCard className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
-                            <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditing(m); }} title="Edit">
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </Button>
-                            {!m.isLeft && (
-                              <div title={!canRenew ? "Can only renew when expired or within 2 days of expiration" : undefined}>
-                                <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setRenewing(m); }} disabled={!canRenew} title="Renew">
-                                  <RefreshCw className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                            )}
-                            {m.isLeft ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                                onClick={(e) => { e.stopPropagation(); setReactivatingMember(m); }}
-                                title="Reactivate Member"
-                              >
-                                <UserCheck className="h-3.5 w-3.5" />
-                              </Button>
-                            ) : (
-                              <div title={!expired ? "Member must be expired before marking as left mess" : undefined}>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="text-muted-foreground hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 disabled:opacity-40 disabled:cursor-not-allowed"
-                                  onClick={(e) => { e.stopPropagation(); setLeavingMember(m); setLeaveReason(""); }}
-                                  disabled={!expired}
-                                  title={expired ? "Discontinue / Left Mess" : undefined}
-                                >
-                                  <UserX className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={(e) => { e.stopPropagation(); setDeletingMember(m); }}
-                              title="Delete Permanently"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                {!membersQ.isLoading && members.length === 0 && (
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">{memberActions(m, expired, canRenew)}</td>
+                    </tr>
+                  );
+                })}
+                {members.length === 0 && (
                   <tr>
                     <td colSpan={8} className="py-8 text-center text-sm text-muted-foreground">
-                      No members found
+                      <EmptyRecords>No members found</EmptyRecords>
                     </td>
                   </tr>
                 )}
               </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {/* Pagination Controls */}
-      {!membersQ.isLoading && !membersQ.isError && totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card border rounded-xl p-4 shadow-sm">
-          <div className="text-sm text-muted-foreground">
-            Showing{" "}
-            <span className="font-semibold text-foreground">
-              {Math.min(total, (page - 1) * 50 + 1)}
-            </span>{" "}
-            to <span className="font-semibold text-foreground">{Math.min(page * 50, total)}</span>{" "}
-            of <span className="font-semibold text-foreground">{total}</span> members
-          </div>
-          <div className="flex items-center gap-1.5 flex-wrap justify-center">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1}
-            >
-              Previous
-            </Button>
-
-            {/* Page number buttons */}
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-              .map((p, idx, arr) => {
-                const prev = arr[idx - 1];
-                const showEllipsis = prev && p - prev > 1;
-                return (
-                  <React.Fragment key={p}>
-                    {showEllipsis && <span className="px-1 text-muted-foreground">...</span>}
-                    <Button
-                      variant={p === page ? "default" : "outline"}
-                      size="sm"
-                      className="h-8 w-8 p-0"
-                      onClick={() => setPage(p)}
-                    >
-                      {p}
-                    </Button>
-                  </React.Fragment>
-                );
-              })}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page === totalPages}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+            </Table>
+          )}
+        </Card>
+      </ModuleRead>
+      <RecordPagination
+        noun="members"
+        page={page}
+        pageSize={50}
+        total={total}
+        onPageChange={setPage}
+      />
 
       <AddMemberDialog
         open={adding}
@@ -1141,8 +1071,11 @@ function MembersPage() {
       />
 
       {/* Discontinue / Left Mess Dialog */}
-      <Dialog open={leavingMember !== null} onOpenChange={(open) => !open && setLeavingMember(null)}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+      <Dialog
+        open={leavingMember !== null}
+        onOpenChange={(open) => !open && setLeavingMember(null)}
+      >
+        <AdminDialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-500">
               <UserX className="h-5 w-5" />
@@ -1155,7 +1088,9 @@ function MembersPage() {
           {leavingMember && (
             <div className="space-y-4 py-2">
               <p className="text-sm text-muted-foreground">
-                Are you sure you want to mark <span className="font-semibold text-foreground">{leavingMember.name}</span> ({leavingMember.memberId}) as having left the mess?
+                Are you sure you want to mark{" "}
+                <span className="font-semibold text-foreground">{leavingMember.name}</span> (
+                {leavingMember.memberId}) as having left the mess?
               </p>
 
               <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
@@ -1173,7 +1108,14 @@ function MembersPage() {
                   <div>
                     <span className="font-semibold">Notice: Pending Dues</span>
                     <p className="mt-0.5">
-                      This member has pending dues of ₹{leavingMember.subscription.dueAmount || Math.max(0, (leavingMember.subscription.pricePerMonth || 0) - (leavingMember.subscription.amountPaid || 0))}.
+                      This member has pending dues of ₹
+                      {leavingMember.subscription.dueAmount ||
+                        Math.max(
+                          0,
+                          (leavingMember.subscription.pricePerMonth || 0) -
+                            (leavingMember.subscription.amountPaid || 0),
+                        )}
+                      .
                     </p>
                   </div>
                 </div>
@@ -1213,12 +1155,12 @@ function MembersPage() {
               Confirm Left Mess
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </AdminDialogContent>
       </Dialog>
 
       {/* Bulk Discontinue / Left Mess Dialog */}
       <Dialog open={bulkLeavingOpen} onOpenChange={(open) => !open && setBulkLeavingOpen(false)}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <AdminDialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-500">
               <UserX className="h-5 w-5" />
@@ -1230,14 +1172,20 @@ function MembersPage() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
-              Are you sure you want to mark <span className="font-semibold text-foreground">{selectedIds.size} expired member{selectedIds.size > 1 ? "s" : ""}</span> as having left the mess?
+              Are you sure you want to mark{" "}
+              <span className="font-semibold text-foreground">
+                {selectedIds.size} expired member{selectedIds.size > 1 ? "s" : ""}
+              </span>{" "}
+              as having left the mess?
             </p>
 
             <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
               <p className="font-medium text-foreground">What this does:</p>
               <ul className="list-disc pl-4 space-y-0.5">
                 <li>Removes selected students from daily active and expired renewal lists.</li>
-                <li>All historical attendance, transactions, and records remain completely safe.</li>
+                <li>
+                  All historical attendance, transactions, and records remain completely safe.
+                </li>
                 <li>You can reactivate any profile individually if a student returns.</li>
               </ul>
             </div>
@@ -1248,7 +1196,8 @@ function MembersPage() {
                 <div>
                   <span className="font-semibold">Notice: Pending Dues</span>
                   <p className="mt-0.5">
-                    {selectedWithDuesCount} of the selected members have pending dues (Total: ₹{totalSelectedDue}). These records will remain saved.
+                    {selectedWithDuesCount} members on this page have pending dues (Total: ₹
+                    {totalSelectedDue}). These records will remain saved.
                   </p>
                 </div>
               </div>
@@ -1256,11 +1205,11 @@ function MembersPage() {
 
             {/* List preview of selected students */}
             <div className="space-y-1">
-              <Label className="text-xs font-semibold">Selected Members ({selectedMemberList.length})</Label>
+              <Label className="text-xs font-semibold">Selected members ({selectedIds.size})</Label>
               <div className="max-h-28 overflow-y-auto rounded-lg border bg-muted/20 p-2 flex flex-wrap gap-1.5 text-xs">
-                {selectedMemberList.map((m) => (
-                  <Badge key={m.memberId} variant="secondary" className="text-[11px] font-normal py-0.5">
-                    {m.name} ({m.memberId})
+                {Array.from(selectedIds).map((id) => (
+                  <Badge key={id} variant="secondary" className="text-[11px] font-normal py-0.5">
+                    {selectedMemberList.find((member) => member.memberId === id)?.name} ({id})
                   </Badge>
                 ))}
               </div>
@@ -1300,7 +1249,7 @@ function MembersPage() {
               Confirm ({selectedIds.size}) Left Mess
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </AdminDialogContent>
       </Dialog>
 
       <ConfirmDialog
@@ -1324,7 +1273,7 @@ function MembersPage() {
           plans={plans}
         />
       </Suspense>
-    </div>
+    </ModulePage>
   );
 }
 
@@ -1351,10 +1300,12 @@ function AddMemberDialog({
   const [amountPaid, setAmountPaid] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [step, setStep] = useState(1);
+  const [attemptedNext, setAttemptedNext] = useState(false);
 
   React.useEffect(() => {
     if (open) {
       setStep(1);
+      setAttemptedNext(false);
       setName("");
       setEmail("");
       setMobile("");
@@ -1408,22 +1359,35 @@ function AddMemberDialog({
       onCreated();
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e) => toast.error(e?.message ?? "Failed"),
   });
 
   const handleNext = () => {
+    setAttemptedNext(true);
     if (step === 1 && (!name.trim() || !email.trim() || !college.trim() || !dob.trim())) {
-      toast.error("Please fill in all mandatory fields");
+      document
+        .getElementById(
+          !name.trim()
+            ? "add-name"
+            : !email.trim()
+              ? "add-email"
+              : !college.trim()
+                ? "add-college"
+                : "add-dob",
+        )
+        ?.focus();
+
       return;
     }
     if (step === 1 && mobile && mobile.length !== 10) {
-      toast.error("Mobile number must be exactly 10 digits");
+      document.getElementById("members-mobile")?.focus();
       return;
     }
     if (step === 2 && !planId) {
-      toast.error("Please select a plan");
+      document.getElementById("add-plan")?.focus();
       return;
     }
+    setAttemptedNext(false);
     setStep((s) => Math.min(3, s + 1));
   };
 
@@ -1433,56 +1397,91 @@ function AddMemberDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent className="max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
-          <DialogTitle>
-            Add new member
-            <div className="text-xs font-normal text-muted-foreground mt-1">
-              Step {step} of 3: {step === 1 ? "Personal Details" : step === 2 ? "Subscription Plan" : "Payment & Checkout"}
-            </div>
-          </DialogTitle>
+          <DialogTitle>Add new member</DialogTitle>
+          <DialogDescription
+            aria-live="polite"
+            className="text-xs font-normal text-muted-foreground mt-1"
+          >
+            Step {step} of 3:{" "}
+            {step === 1
+              ? "Personal Details"
+              : step === 2
+                ? "Subscription Plan"
+                : "Payment & Checkout"}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           {step === 1 && (
             <div className="space-y-3 animate-in fade-in slide-in-from-left-4 duration-300">
-              <div>
-                <Label>Full name <span className="text-destructive">*</span></Label>
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. John Doe" />
+              <TextField
+                label="Full name"
+                id="add-name"
+                error={attemptedNext && !name.trim() ? "Enter a full name." : undefined}
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. John Doe"
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField
+                  label="Email"
+                  id="add-email"
+                  error={attemptedNext && !email.trim() ? "Enter an email address." : undefined}
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email Address"
+                />
+                <TextField
+                  label="Mobile"
+                  id="members-mobile"
+                  error={
+                    attemptedNext && mobile.length > 0 && mobile.length !== 10
+                      ? "Enter a 10-digit mobile number."
+                      : undefined
+                  }
+                  type="tel"
+                  placeholder="e.g. 9876543210"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  value={mobile}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/\D/g, "").slice(0, 10);
+                    setMobile(cleaned);
+                  }}
+                />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <Label>Email <span className="text-destructive">*</span></Label>
-                  <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address" />
-                </div>
-                <div>
-                  <Label>Mobile</Label>
-                  <Input
-                    type="tel"
-                    placeholder="e.g. 9876543210"
-                    maxLength={10}
-                    pattern="[0-9]{10}"
-                    value={mobile}
-                    onChange={(e) => {
-                      const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10);
-                      setMobile(cleaned);
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <Label>College <span className="text-destructive">*</span></Label>
-                  <Input value={college} onChange={(e) => setCollege(e.target.value)} placeholder="College Name" />
-                </div>
-                <div>
-                  <Label>Date of Birth <span className="text-destructive">*</span></Label>
-                  <Input type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
-                </div>
+                <TextField
+                  label="College"
+                  id="add-college"
+                  error={attemptedNext && !college.trim() ? "Enter a college." : undefined}
+                  required
+                  value={college}
+                  onChange={(e) => setCollege(e.target.value)}
+                  placeholder="College Name"
+                />
+                <TextField
+                  label="Date of Birth"
+                  id="add-dob"
+                  error={attemptedNext && !dob.trim() ? "Choose a date of birth." : undefined}
+                  required
+                  type="date"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                />
               </div>
               <div>
-                <Label>Initial Password</Label>
-                <Input value={password} onChange={(e) => setPassword(e.target.value)} />
+                <Label htmlFor="members-initial-password">Initial Password</Label>
+                <Input
+                  id="members-initial-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </div>
             </div>
           )}
@@ -1490,9 +1489,16 @@ function AddMemberDialog({
           {step === 2 && (
             <div className="space-y-3 animate-in fade-in slide-in-from-right-4 duration-300">
               <div>
-                <Label>Plan <span className="text-destructive">*</span></Label>
+                <Label htmlFor="add-plan">
+                  Plan <span className="text-destructive">*</span>
+                </Label>
                 <Select value={planId} onValueChange={onPlanChange}>
-                  <SelectTrigger>
+                  <SelectTrigger
+                    id="add-plan"
+                    aria-required="true"
+                    aria-invalid={(attemptedNext && !planId) || undefined}
+                    aria-describedby={attemptedNext && !planId ? "add-plan-error" : undefined}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1500,10 +1506,15 @@ function AddMemberDialog({
                       <SelectItem key={p.planId} value={p.planId}>
                         <div className="flex items-center gap-2">
                           <span>{p.label}</span>
-                          <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-sm border ${p.dietType === "Non-Veg" ? "text-destructive bg-destructive/10 border-destructive/20" :
-                            p.dietType === "Both" ? "text-muted-foreground bg-muted border-border/50" :
-                              "text-green-600 bg-green-500/10 border-green-600/20"
-                            }`}>
+                          <span
+                            className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-sm border ${
+                              p.dietType === "Non-Veg"
+                                ? "text-destructive bg-destructive/10 border-destructive/20"
+                                : p.dietType === "Both"
+                                  ? "text-muted-foreground bg-muted border-border/50"
+                                  : "text-green-600 bg-green-500/10 border-green-600/20"
+                            }`}
+                          >
                             {p.dietType || "Veg"}
                           </span>
                         </div>
@@ -1511,6 +1522,11 @@ function AddMemberDialog({
                     ))}
                   </SelectContent>
                 </Select>
+                {attemptedNext && !planId && (
+                  <p id="add-plan-error" className="text-xs text-destructive">
+                    Choose a plan.
+                  </p>
+                )}
               </div>
               <div>
                 <Label>Meals included</Label>
@@ -1529,8 +1545,13 @@ function AddMemberDialog({
                 </div>
               </div>
               <div>
-                <Label>Start date</Label>
-                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                <Label htmlFor="members-start-date">Start date</Label>
+                <Input
+                  id="members-start-date"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
                 <div className="text-[11px] font-medium bg-muted/50 p-2 rounded-md mt-2 flex justify-between">
                   <span className="text-muted-foreground">Calculated Expiry:</span>
                   <span className="text-foreground">{calculatedEndDate || "Not calculated"}</span>
@@ -1548,8 +1569,9 @@ function AddMemberDialog({
 
               <div className="grid gap-3 sm:grid-cols-2 mt-4">
                 <div>
-                  <Label>Amount Paid Today</Label>
+                  <Label htmlFor="members-amount-paid-today">Amount Paid Today</Label>
                   <Input
+                    id="members-amount-paid-today"
                     type="number"
                     placeholder={`₹${price}`}
                     value={amountPaid}
@@ -1557,9 +1579,9 @@ function AddMemberDialog({
                   />
                 </div>
                 <div>
-                  <Label>Payment Method</Label>
+                  <Label htmlFor="members-payment-method">Payment Method</Label>
                   <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                    <SelectTrigger>
+                    <SelectTrigger id="members-payment-method">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1611,7 +1633,7 @@ function AddMemberDialog({
             )}
           </div>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
     </Dialog>
   );
 }
@@ -1635,7 +1657,7 @@ function EditMemberDialog({
   const [planId, setPlanId] = useState(member.subscription.planId);
   const [meals, setMeals] = useState<Meal[]>(member.subscription.meals);
   const [startDate, setStartDate] = useState(
-    member.subscription.startDate ? member.subscription.startDate.split('T')[0] : ""
+    member.subscription.startDate ? member.subscription.startDate.split("T")[0] : "",
   );
 
   const historyQ = useQuery({
@@ -1652,7 +1674,7 @@ function EditMemberDialog({
       setShowOtpDialog(true);
       toast.success(`Verification code sent to ${email}`);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to request code"),
+    onError: (e) => toast.error(e?.message ?? "Failed to request code"),
   });
 
   const saveM = useMutation({
@@ -1664,7 +1686,7 @@ function EditMemberDialog({
         mobile: mobile || undefined,
         college,
         dob,
-        otp: emailChanged ? otp : undefined
+        otp: emailChanged ? otp : undefined,
       });
       await membersApi.changePlan(member.memberId, { planId, meals, startDate });
     },
@@ -1673,8 +1695,8 @@ function EditMemberDialog({
       onSaved();
       onClose();
     },
-    onError: (e: any) => {
-      if (e?.requiresOtp) {
+    onError: (e) => {
+      if (e && "requiresOtp" in e && e.requiresOtp) {
         requestOtpM.mutate(email);
       } else {
         toast.error(e?.message ?? "Failed");
@@ -1693,7 +1715,7 @@ function EditMemberDialog({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent className="max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Edit {member.name}</DialogTitle>
         </DialogHeader>
@@ -1703,35 +1725,54 @@ function EditMemberDialog({
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="history">History & Analytics</TabsTrigger>
           </TabsList>
-          
+
           <TabsContent value="profile" className="space-y-3 mt-0">
             <div>
-              <Label>Name</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Label htmlFor="members-name">Name</Label>
+              <Input id="members-name" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <Label>Email</Label>
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Label htmlFor="members-email">Email</Label>
+                <Input
+                  id="members-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
               </div>
               <div>
-                <Label>Mobile</Label>
-                <Input type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+                <Label htmlFor="members-mobile-2">Mobile</Label>
+                <Input
+                  id="members-mobile-2"
+                  type="tel"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <Label>College / Roll No</Label>
-                <Input value={college} onChange={(e) => setCollege(e.target.value)} />
+                <Label htmlFor="members-college-roll-no">College / Roll No</Label>
+                <Input
+                  id="members-college-roll-no"
+                  value={college}
+                  onChange={(e) => setCollege(e.target.value)}
+                />
               </div>
               <div>
-                <Label>Date of Birth</Label>
-                <Input type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+                <Label htmlFor="members-date-of-birth">Date of Birth</Label>
+                <Input
+                  id="members-date-of-birth"
+                  type="date"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                />
               </div>
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <Label>Plan</Label>
+                <Label htmlFor="members-plan">Plan</Label>
                 <Select
                   value={planId}
                   onValueChange={(v) => {
@@ -1740,7 +1781,7 @@ function EditMemberDialog({
                     if (p) setMeals(p.meals);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="members-plan">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1748,10 +1789,15 @@ function EditMemberDialog({
                       <SelectItem key={p.planId} value={p.planId}>
                         <div className="flex items-center gap-2">
                           <span>{p.label}</span>
-                          <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-sm border ${p.dietType === "Non-Veg" ? "text-destructive bg-destructive/10 border-destructive/20" :
-                            p.dietType === "Both" ? "text-muted-foreground bg-muted border-border/50" :
-                              "text-green-600 bg-green-500/10 border-green-600/20"
-                            }`}>
+                          <span
+                            className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-sm border ${
+                              p.dietType === "Non-Veg"
+                                ? "text-destructive bg-destructive/10 border-destructive/20"
+                                : p.dietType === "Both"
+                                  ? "text-muted-foreground bg-muted border-border/50"
+                                  : "text-green-600 bg-green-500/10 border-green-600/20"
+                            }`}
+                          >
                             {p.dietType || "Veg"}
                           </span>
                         </div>
@@ -1761,8 +1807,13 @@ function EditMemberDialog({
                 </Select>
               </div>
               <div>
-                <Label>Start Date</Label>
-                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                <Label htmlFor="members-start-date-2">Start Date</Label>
+                <Input
+                  id="members-start-date-2"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
               </div>
             </div>
             <div className="flex gap-3">
@@ -1786,28 +1837,43 @@ function EditMemberDialog({
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
             ) : historyQ.isError ? (
-              <div className="text-center py-8 text-destructive text-sm">Failed to load history.</div>
+              <div className="text-center py-8 text-destructive text-sm">
+                Could not load member history.{" "}
+                <button type="button" className="underline" onClick={() => void historyQ.refetch()}>
+                  Retry
+                </button>
+              </div>
             ) : (
               <div className="space-y-4">
                 {/* Analytics Summary */}
                 <div className="grid grid-cols-3 gap-2">
                   <div className="bg-muted/30 rounded-lg p-3 text-center border border-border/50">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-1">Total Days</div>
+                    <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-1">
+                      Total Days
+                    </div>
                     <div className="text-lg font-display font-bold text-primary">
                       {historyQ.data?.reduce((acc, row) => {
                         const start = new Date(row.start_date);
                         const end = new Date(row.end_date);
-                        const days = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+                        const days = Math.round(
+                          (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+                        );
                         return acc + Math.max(0, days);
                       }, 0)}
                     </div>
                   </div>
                   <div className="bg-muted/30 rounded-lg p-3 text-center border border-border/50">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-1">Renewals</div>
-                    <div className="text-lg font-display font-bold text-primary">{historyQ.data?.length || 0}</div>
+                    <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-1">
+                      Renewals
+                    </div>
+                    <div className="text-lg font-display font-bold text-primary">
+                      {historyQ.data?.length || 0}
+                    </div>
                   </div>
                   <div className="bg-muted/30 rounded-lg p-3 text-center border border-border/50">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-1">LTV</div>
+                    <div className="text-xs text-muted-foreground uppercase tracking-wider font-bold mb-1">
+                      LTV
+                    </div>
                     <div className="text-lg font-display font-bold text-emerald-600 dark:text-emerald-400">
                       ₹{historyQ.data?.reduce((acc, row) => acc + (row.amount_paid || 0), 0)}
                     </div>
@@ -1818,19 +1884,33 @@ function EditMemberDialog({
                 <ScrollArea className="h-[280px] pr-3 rounded-md">
                   <div className="space-y-3">
                     {historyQ.data?.length === 0 ? (
-                      <div className="text-center text-sm text-muted-foreground py-4">No subscription history found.</div>
+                      <div className="text-center text-sm text-muted-foreground py-4">
+                        No subscription history found.
+                      </div>
                     ) : (
                       historyQ.data?.map((sub, i) => (
-                        <div key={sub.id} className="relative pl-6 pb-4 border-l border-border/40 last:border-l-0 last:pb-0">
+                        <div
+                          key={sub.id}
+                          className="relative pl-6 pb-4 border-l border-border/40 last:border-l-0 last:pb-0"
+                        >
                           {/* Timeline dot */}
                           <div className="absolute left-[-5px] top-[2px] w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-background" />
-                          
+
                           <div className="bg-muted/10 border border-border/40 rounded-xl p-3 hover:bg-muted/20 transition-colors">
                             <div className="flex justify-between items-start mb-1">
                               <div className="font-bold text-sm text-foreground">
                                 {sub.plan_label || "Custom Plan"}
                               </div>
-                              <Badge variant={sub.status === "active" ? "default" : sub.status === "expired" ? "destructive" : "secondary"} className="text-[9px] uppercase">
+                              <Badge
+                                variant={
+                                  sub.status === "active"
+                                    ? "default"
+                                    : sub.status === "expired"
+                                      ? "destructive"
+                                      : "secondary"
+                                }
+                                className="text-[9px] uppercase"
+                              >
                                 {sub.status}
                               </Badge>
                             </div>
@@ -1862,27 +1942,35 @@ function EditMemberDialog({
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={saveM.isPending || requestOtpM.isPending}>
-            {(saveM.isPending || requestOtpM.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save
+            {(saveM.isPending || requestOtpM.isPending) && (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            )}
+            Save
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
 
       {/* OTP Verification Modal */}
       <Dialog open={showOtpDialog} onOpenChange={setShowOtpDialog}>
-        <DialogContent className="sm:max-w-sm rounded-2xl">
+        <AdminDialogContent className="sm:max-w-sm rounded-2xl">
           <DialogHeader>
             <DialogTitle>Verify Email Change</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4 text-center">
             <p className="text-sm text-muted-foreground">
-              A 6-digit verification code was sent to <span className="font-bold text-foreground">{email}</span>. Please enter it below to confirm this change.
+              A 6-digit verification code was sent to{" "}
+              <span className="font-bold text-foreground">{email}</span>. Please enter it below to
+              confirm this change.
             </p>
             <div className="flex justify-center">
               <Input
                 type="text"
+                aria-label="Email verification code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 maxLength={6}
                 value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                 placeholder="------"
                 className="w-32 text-center tracking-[0.5em] font-mono text-xl h-12"
               />
@@ -1900,7 +1988,7 @@ function EditMemberDialog({
               {saveM.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify & Save"}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </AdminDialogContent>
       </Dialog>
     </Dialog>
   );

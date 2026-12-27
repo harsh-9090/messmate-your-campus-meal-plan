@@ -1,0 +1,274 @@
+.admin-module {
+  display: grid;
+  align-content: start;
+  gap: clamp(1rem, 2vw, 1.65rem);
+  padding: var(--admin-gutter);
+  --module-series-1: #39734d;
+  --module-series-2: #a66518;
+  --module-series-3: #467384;
+  --module-series-4: #8d6279;
+  --module-series-5: #697049;
+}
+.dark .admin-module {
+  --module-series-1: #94c4a0;
+  --module-series-2: #e3b769;
+  --module-series-3: #8bb9c9;
+  --module-series-4: #cca6ba;
+  --module-series-5: #bdc695;
+}
+.admin-module > *,
+.admin-module .grid > * {
+  min-width: 0;
+}
+.module-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.module-header h1 {
+  font-weight: 700;
+  color: var(--foreground);
+}
+.module-header p {
+  margin-top: 0.45rem;
+  max-width: 62ch;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.module-actions {
+  max-width: 100%;
+}
+.admin-module .ov-query-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  border-inline-start: 3px solid var(--input);
+  border-radius: 0.25rem;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 0.875rem;
+}
+.admin-module .ov-query-note button {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.admin-module table {
+  font-variant-numeric: tabular-nums;
+}
+.admin-module thead {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.admin-module th {
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: 0.012em;
+  white-space: nowrap;
+}
+.admin-module tbody tr:hover {
+  background-color: color-mix(in srgb, var(--secondary) 32%, var(--card));
+}
+.admin-module [role="tablist"] {
+  max-width: 100%;
+  background: var(--muted);
+}
+.admin-module [role="tab"][data-state="active"] {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--admin-shadow);
+}
+.admin-module :is(input:not([type="checkbox"]), textarea, [role="combobox"]) {
+  border-color: var(--input);
+}
+
+.admin-module .module-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.admin-module .module-filter > :first-child {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.admin-module .module-filter > :last-child {
+  max-width: 100%;
+}
+.admin-module .module-sticky {
+  top: calc(var(--admin-toolbar-height) + 0.5rem);
+}
+.admin-module summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.admin-module .module-data {
+  margin-top: 1rem;
+  font-size: 0.84rem;
+  color: var(--muted-foreground);
+}
+.admin-module .module-data table {
+  margin-top: 0.75rem;
+  width: 100%;
+  text-align: left;
+}
+.admin-module .module-data :is(th, td) {
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 639px) {
+  .module-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .module-actions,
+  .module-actions > button,
+  .admin-module .module-filter > * {
+    width: 100%;
+  }
+  .admin-module
+    :is(button:not([role="checkbox"]), [role="combobox"], input:not([type="checkbox"])) {
+    min-height: 2.5rem;
+  }
+}
+.module-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.85rem;
+}
+.module-metrics > div {
+  box-shadow: none;
+}
+.admin-module .font-display.truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.module-record-list > [class*="rounded-xl"] {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 1rem;
+}
+.module-record-list > :last-child {
+  border-bottom-width: 0;
+}
+.module-record-list > :only-child {
+  padding: 1.25rem;
+}
+.admin-module .module-record-list > .space-y-4 {
+  padding: 1rem;
+}
+.admin-module main {
+  max-width: 100%;
+}
+.admin-module .module-actions [role="tablist"] {
+  width: auto;
+}
+.module-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: clamp(0.9rem, 1.6vw, 1.35rem);
+}
+.module-stat > .font-display {
+  font-size: clamp(1.45rem, 2.2vw, 2rem);
+  overflow-wrap: anywhere;
+  letter-spacing: -0.035em;
+}
+@media (max-width: 639px) {
+  .admin-module .module-metrics:has(.module-stat) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .module-stat > div {
+    flex-direction: column-reverse;
+  }
+}
+body:has(.admin-module) .plan-name {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  box-shadow: none;
+  font-weight: 650;
+}
+body:has(.admin-module) .plan-diet {
+  font-size: 0.67rem;
+  color: var(--foreground);
+}
+.module-period {
+  display: inline-flex;
+  gap: 0.125rem;
+  padding: 0.2rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+}
+.module-period button {
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: capitalize;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.35rem;
+  color: var(--muted-foreground);
+}
+.module-period button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--admin-shadow);
+}
+/* A chart can retain its previous SVG width for one ResizeObserver frame. */
+.admin-module .recharts-responsive-container {
+  overflow: clip;
+}
+
+.admin-module table[aria-label] :is(thead th, tbody td) {
+  padding: 0.7rem 0.85rem;
+  vertical-align: middle;
+}
+.admin-module .module-data :is(th, td):not(:first-child) {
+  text-align: end;
+}
+.record-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.record-pagination,
+.record-pagination > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.record-pagination {
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--muted-foreground);
+}
+.record-skeleton {
+  display: grid;
+  gap: 0.6rem;
+  flex-basis: 100%;
+}
+.record-skeleton > div {
+  width: min(100%, 32rem);
+  height: 0.65rem;
+  background: var(--border);
+}
+.record-skeleton > :last-child {
+  width: min(65%, 20rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-skeleton > div {
+    animation: none;
+  }
+}

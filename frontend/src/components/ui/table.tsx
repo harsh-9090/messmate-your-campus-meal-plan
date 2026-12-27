@@ -2,10 +2,25 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
+interface TableProps extends React.TableHTMLAttributes<HTMLTableElement> {
+  regionLabel?: string;
+  containerClassName?: string;
+}
+
+const Table = React.forwardRef<HTMLTableElement, TableProps>(
+  ({ className, regionLabel, containerClassName, ...props }, ref) => (
+    <div
+      className={cn("relative w-full overflow-auto", containerClassName)}
+      role={regionLabel ? "region" : undefined}
+      tabIndex={regionLabel ? 0 : undefined}
+      aria-label={regionLabel}
+    >
+      <table
+        aria-label={regionLabel}
+        ref={ref}
+        className={cn("w-full caption-bottom text-sm", className)}
+        {...props}
+      />
     </div>
   ),
 );

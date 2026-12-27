@@ -1,34 +1,6 @@
-@font-face {
-  font-family: "MK Space Grotesk";
-  src: url("../../assets/landing/fonts/space-grotesk-latin-wght-normal.woff2") format("woff2");
-  font-weight: 300 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "MK Plus Jakarta Sans";
-  src: url("../../assets/landing/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
-  font-weight: 200 800;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "MK Caveat";
-  src: url("../../assets/landing/fonts/caveat-latin-wght-normal.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-}
+@import "../brand-tokens.css";
 
 :is(.mk-landing, .mk-auth, .mk-auth-dialog) {
-  --mk-primary: #123d29;
-  --mk-background: #faf8ef;
-  --mk-secondary-background: #e4f2df;
-  --mk-accent: #f5df83;
-  --mk-surface: #ffffff;
-  --mk-secondary-text: #64766a;
-  --mk-primary-hover: #1b5038;
-  --mk-border: #d8e4da;
-
   /* Bind the shared Tailwind utilities to the landing palette inside this subtree. */
   --background: var(--mk-background);
   --foreground: var(--mk-primary);

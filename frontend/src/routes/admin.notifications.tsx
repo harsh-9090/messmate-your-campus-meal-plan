@@ -1,3 +1,6 @@
+import { AdminDialogContent } from "@/components/admin/AdminDialog";
+import { StatusBadge, EmptyRecords } from "@/components/admin/RecordControls";
+import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notificationsApi } from "@/lib/messmate/api";
@@ -14,13 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   Megaphone,
   Calendar,
@@ -53,8 +50,12 @@ const toDatetimeLocal = (isoString?: string) => {
 function NotificationsPage() {
   const qc = useQueryClient();
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [editingNotification, setEditingNotification] = useState<DashboardNotification | null>(null);
-  const [deletingNotification, setDeletingNotification] = useState<DashboardNotification | null>(null);
+  const [editingNotification, setEditingNotification] = useState<DashboardNotification | null>(
+    null,
+  );
+  const [deletingNotification, setDeletingNotification] = useState<DashboardNotification | null>(
+    null,
+  );
 
   const notificationsQ = useQuery({
     queryKey: ["notifications-all"],
@@ -64,10 +65,11 @@ function NotificationsPage() {
   const deleteM = useMutation({
     mutationFn: (id: number) => notificationsApi.remove(id),
     onSuccess: () => {
+      setDeletingNotification(null);
       toast.success("Notification deleted successfully");
       qc.invalidateQueries({ queryKey: ["notifications-all"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to delete notification"),
+    onError: (e) => toast.error(e?.message ?? "Failed to delete notification"),
   });
 
   const toggleM = useMutation({
@@ -77,7 +79,7 @@ function NotificationsPage() {
       toast.success("Notification status updated");
       qc.invalidateQueries({ queryKey: ["notifications-all"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to update notification"),
+    onError: (e) => toast.error(e?.message ?? "Failed to update notification"),
   });
 
   const formatDateTime = (dateStr: string) => {
@@ -88,22 +90,18 @@ function NotificationsPage() {
   };
 
   return (
-    <div className="space-y-6 p-6 md:p-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-foreground">Announcements</h1>
-          <p className="text-sm text-muted-foreground">
-            Schedule holidays, news, and notifications displayed to active members.
-          </p>
-        </div>
-        <Button onClick={() => setIsAddOpen(true)} className="gap-2 shadow-lg shadow-primary/20">
+    <ModulePage
+      title="Announcements"
+      description="Publish member notices, schedule announcements and manage holiday meal closures."
+      actions={
+        <Button onClick={() => setIsAddOpen(true)} className="gap-2 ">
           <PlusCircle className="h-4 w-4" /> Create Announcement
         </Button>
-      </header>
-
-      <Card className="overflow-hidden border-border/50 bg-card shadow-sm">
-        <div className="overflow-x-auto">
-          <Table className="hidden md:table">
+      }
+    >
+      <ModuleRead query={notificationsQ} label="Announcements">
+        <Card className="overflow-hidden border-border/50 bg-card shadow-sm">
+          <Table regionLabel="Announcements" containerClassName="hidden md:block">
             <TableHeader className="bg-muted/30">
               <TableRow>
                 <TableHead>Notification Details</TableHead>
@@ -124,7 +122,7 @@ function NotificationsPage() {
               ) : notificationsQ.data?.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                    No announcements configured.
+                    <EmptyRecords>No announcements configured.</EmptyRecords>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -158,10 +156,35 @@ function NotificationsPage() {
                             <span className="font-medium">{n.holidayDate}</span>
                           </div>
                           <div className="flex flex-wrap gap-1">
-                            {n.blockBreakfast && <Badge variant="outline" className="text-[9px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300">Breakfast</Badge>}
-                            {n.blockLunch && <Badge variant="outline" className="text-[9px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300">Lunch</Badge>}
-                            {n.blockDinner && <Badge variant="outline" className="text-[9px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300">Dinner</Badge>}
-                            {!n.blockBreakfast && !n.blockLunch && !n.blockDinner && <span className="text-[9px] text-muted-foreground font-semibold">(No meals blocked)</span>}
+                            {n.blockBreakfast && (
+                              <Badge
+                                variant="outline"
+                                className="text-[9px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300"
+                              >
+                                Breakfast
+                              </Badge>
+                            )}
+                            {n.blockLunch && (
+                              <Badge
+                                variant="outline"
+                                className="text-[9px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300"
+                              >
+                                Lunch
+                              </Badge>
+                            )}
+                            {n.blockDinner && (
+                              <Badge
+                                variant="outline"
+                                className="text-[9px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300"
+                              >
+                                Dinner
+                              </Badge>
+                            )}
+                            {!n.blockBreakfast && !n.blockLunch && !n.blockDinner && (
+                              <span className="text-[9px] text-muted-foreground font-semibold">
+                                (No meals blocked)
+                              </span>
+                            )}
                           </div>
                         </div>
                       ) : (
@@ -184,18 +207,15 @@ function NotificationsPage() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        aria-label={`Toggle announcement: ${n.title}`}
+                        aria-pressed={n.isActive}
+                        disabled={toggleM.isPending}
                         onClick={() => toggleM.mutate({ id: n.id, isActive: !n.isActive })}
                         className="h-7 px-2"
                       >
-                        {n.isActive ? (
-                          <Badge className="bg-success text-white border-0 cursor-pointer hover:bg-success/90">
-                            Active
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-muted-foreground border-dashed cursor-pointer">
-                            Inactive
-                          </Badge>
-                        )}
+                        <StatusBadge tone={n.isActive ? "success" : "neutral"}>
+                          {n.isActive ? "Active" : "Inactive"}
+                        </StatusBadge>
                       </Button>
                     </TableCell>
                     <TableCell className="text-right">
@@ -204,6 +224,7 @@ function NotificationsPage() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 hover:bg-primary/10"
+                          aria-label={`Edit ${n.title}`}
                           onClick={() => setEditingNotification(n)}
                         >
                           <Edit className="h-4 w-4" />
@@ -212,6 +233,7 @@ function NotificationsPage() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                          aria-label={`Delete ${n.title}`}
                           onClick={() => setDeletingNotification(n)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -223,108 +245,138 @@ function NotificationsPage() {
               )}
             </TableBody>
           </Table>
-        </div>
 
-        {/* Mobile View */}
-        <div className="grid grid-cols-1 gap-4 p-4 md:hidden">
-          {notificationsQ.isLoading ? (
-            <div className="py-10 text-center">
-              <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary/50" />
-            </div>
-          ) : notificationsQ.data?.length === 0 ? (
-            <div className="py-8 text-center text-muted-foreground">No announcements configured.</div>
-          ) : (
-            notificationsQ.data?.map((n) => (
-              <div
-                key={n.id}
-                className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm relative"
-              >
-                <div className="flex items-center justify-between border-b pb-3">
-                  <div className="flex flex-col">
-                    <span className="font-bold text-foreground">{n.title}</span>
-                    {/* <span className="text-[10px] text-muted-foreground mt-0.5">
+          {/* Mobile View */}
+          <div className="module-record-list md:hidden">
+            {notificationsQ.isLoading ? (
+              <div className="py-10 text-center">
+                <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary/50" />
+              </div>
+            ) : notificationsQ.data?.length === 0 ? (
+              <div className="py-8 text-center text-muted-foreground">
+                <EmptyRecords>No announcements configured.</EmptyRecords>
+              </div>
+            ) : (
+              notificationsQ.data?.map((n) => (
+                <div
+                  key={n.id}
+                  className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm relative"
+                >
+                  <div className="flex items-center justify-between border-b pb-3">
+                    <div className="flex flex-col">
+                      <span className="font-bold text-foreground">{n.title}</span>
+                      {/* <span className="text-[10px] text-muted-foreground mt-0.5">
                       ID: #{n.id}
                     </span> */}
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className={
-                      n.type === "holiday"
-                        ? "bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50"
-                        : "bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/50"
-                    }
-                  >
-                    {n.type === "holiday" ? "Holiday" : "Notice"}
-                  </Badge>
-                </div>
-
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {n.content}
-                </p>
-
-                {n.holidayDate && (
-                  <div className="flex flex-col gap-2 text-xs text-foreground bg-amber-50 dark:bg-amber-950/20 px-2.5 py-2 rounded-lg border border-amber-200 dark:border-amber-900/30">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-amber-500" />
-                      <span>Holiday Date: <strong className="font-bold">{n.holidayDate}</strong></span>
                     </div>
-                    <div className="flex flex-wrap gap-1 items-center">
-                      <span className="text-[10px] text-muted-foreground mr-1">Blocked:</span>
-                      {n.blockBreakfast && <Badge variant="outline" className="text-[8px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300">Breakfast</Badge>}
-                      {n.blockLunch && <Badge variant="outline" className="text-[8px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300">Lunch</Badge>}
-                      {n.blockDinner && <Badge variant="outline" className="text-[8px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300">Dinner</Badge>}
-                      {!n.blockBreakfast && !n.blockLunch && !n.blockDinner && <span className="text-[8px] text-muted-foreground font-semibold">(None)</span>}
+                    <Badge
+                      variant="secondary"
+                      className={
+                        n.type === "holiday"
+                          ? "bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50"
+                          : "bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/50"
+                      }
+                    >
+                      {n.type === "holiday" ? "Holiday" : "Notice"}
+                    </Badge>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground leading-relaxed">{n.content}</p>
+
+                  {n.holidayDate && (
+                    <div className="flex flex-col gap-2 text-xs text-foreground bg-amber-50 dark:bg-amber-950/20 px-2.5 py-2 rounded-lg border border-amber-200 dark:border-amber-900/30">
+                      <div className="flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5 text-amber-500" />
+                        <span>
+                          Holiday Date: <strong className="font-bold">{n.holidayDate}</strong>
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1 items-center">
+                        <span className="text-[10px] text-muted-foreground mr-1">Blocked:</span>
+                        {n.blockBreakfast && (
+                          <Badge
+                            variant="outline"
+                            className="text-[8px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300"
+                          >
+                            Breakfast
+                          </Badge>
+                        )}
+                        {n.blockLunch && (
+                          <Badge
+                            variant="outline"
+                            className="text-[8px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300"
+                          >
+                            Lunch
+                          </Badge>
+                        )}
+                        {n.blockDinner && (
+                          <Badge
+                            variant="outline"
+                            className="text-[8px] px-1 py-0 border-red-200 bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-300"
+                          >
+                            Dinner
+                          </Badge>
+                        )}
+                        {!n.blockBreakfast && !n.blockLunch && !n.blockDinner && (
+                          <span className="text-[8px] text-muted-foreground font-semibold">
+                            (None)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid gap-1.5 text-[11px] text-muted-foreground bg-muted/40 p-2.5 rounded-lg">
+                    <div>
+                      <strong className="text-foreground">Starts:</strong>{" "}
+                      {formatDateTime(n.startTime)}
+                    </div>
+                    <div>
+                      <strong className="text-foreground">Ends:</strong> {formatDateTime(n.endTime)}
                     </div>
                   </div>
-                )}
 
-                <div className="grid gap-1.5 text-[11px] text-muted-foreground bg-muted/40 p-2.5 rounded-lg">
-                  <div>
-                    <strong className="text-foreground">Starts:</strong> {formatDateTime(n.startTime)}
-                  </div>
-                  <div>
-                    <strong className="text-foreground">Ends:</strong> {formatDateTime(n.endTime)}
+                  <div className="mt-2 flex justify-between items-center pt-2 border-t">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="p-0 h-auto"
+                      aria-label={`Toggle announcement: ${n.title}`}
+                      aria-pressed={n.isActive}
+                      disabled={toggleM.isPending}
+                      onClick={() => toggleM.mutate({ id: n.id, isActive: !n.isActive })}
+                    >
+                      <StatusBadge tone={n.isActive ? "success" : "neutral"}>
+                        {n.isActive ? "Active" : "Inactive"}
+                      </StatusBadge>
+                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        aria-label={`Edit ${n.title}`}
+                        onClick={() => setEditingNotification(n)}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 w-8 p-0 border-destructive text-destructive hover:bg-destructive/10"
+                        aria-label={`Delete ${n.title}`}
+                        onClick={() => setDeletingNotification(n)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
-
-                <div className="mt-2 flex justify-between items-center pt-2 border-t">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="p-0 h-auto"
-                    onClick={() => toggleM.mutate({ id: n.id, isActive: !n.isActive })}
-                  >
-                    {n.isActive ? (
-                      <Badge className="bg-success text-white">Active</Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-muted-foreground border-dashed">Inactive</Badge>
-                    )}
-                  </Button>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 w-8 p-0"
-                      onClick={() => setEditingNotification(n)}
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 w-8 p-0 border-destructive text-destructive hover:bg-destructive/10"
-                      onClick={() => setDeletingNotification(n)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </Card>
-
+              ))
+            )}
+          </div>
+        </Card>
+      </ModuleRead>
       <NotificationDialog open={isAddOpen} onOpenChange={setIsAddOpen} />
       <NotificationDialog
         open={!!editingNotification}
@@ -337,7 +389,6 @@ function NotificationsPage() {
         onConfirm={() => {
           if (deletingNotification) {
             deleteM.mutate(deletingNotification.id);
-            setDeletingNotification(null);
           }
         }}
         title="Delete Announcement?"
@@ -349,7 +400,7 @@ function NotificationsPage() {
         confirmText="Delete"
         isPending={deleteM.isPending}
       />
-    </div>
+    </ModulePage>
   );
 }
 
@@ -412,33 +463,45 @@ function NotificationDialog({
   }, [open, notification]);
 
   const mutation = useMutation({
-    mutationFn: (data: any) => {
+    mutationFn: (data: typeof formData) => {
       const payload = {
         ...data,
-        startTime: data.type === "general" ? new Date(data.startTime).toISOString() : new Date().toISOString(),
-        endTime: data.type === "general" ? new Date(data.endTime).toISOString() : new Date().toISOString(),
-        holidayDate: data.type === "holiday" ? (data.holidayDate || null) : null,
+        startTime:
+          data.type === "general"
+            ? new Date(data.startTime).toISOString()
+            : new Date().toISOString(),
+        endTime:
+          data.type === "general" ? new Date(data.endTime).toISOString() : new Date().toISOString(),
+        holidayDate: data.type === "holiday" ? data.holidayDate || null : null,
       };
-      return notification ? notificationsApi.update(notification.id, payload) : notificationsApi.create(payload);
+      return notification
+        ? notificationsApi.update(notification.id, payload)
+        : notificationsApi.create(payload);
     },
     onSuccess: () => {
       toast.success(notification ? "Announcement updated" : "Announcement created");
       qc.invalidateQueries({ queryKey: ["notifications-all"] });
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Operation failed"),
+    onError: (e) => toast.error(e?.message ?? "Operation failed"),
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent className="sm:max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>{notification ? "Edit Announcement" : "Create Announcement"}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Title</label>
+            <label
+              htmlFor="notifications-title"
+              className="text-xs font-semibold uppercase text-muted-foreground"
+            >
+              Title
+            </label>
             <Input
+              id="notifications-title"
               placeholder="e.g. Diwali Holiday Announcement"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
@@ -446,8 +509,14 @@ function NotificationDialog({
           </div>
 
           <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Content</label>
+            <label
+              htmlFor="notifications-content"
+              className="text-xs font-semibold uppercase text-muted-foreground"
+            >
+              Content
+            </label>
             <textarea
+              id="notifications-content"
               className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               placeholder="Detailed message description..."
               value={formData.content}
@@ -456,12 +525,15 @@ function NotificationDialog({
           </div>
 
           <div className="grid gap-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Announcement Type</label>
+            <label className="text-xs font-semibold uppercase text-muted-foreground">
+              Announcement Type
+            </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <Button
                 type="button"
                 variant={formData.type === "general" ? "default" : "outline"}
                 className="flex-1 gap-2 justify-center"
+                aria-pressed={formData.type === "general"}
                 onClick={() => setFormData({ ...formData, type: "general" })}
               >
                 <Megaphone className="h-4 w-4" /> General Notice
@@ -470,6 +542,7 @@ function NotificationDialog({
                 type="button"
                 variant={formData.type === "holiday" ? "default" : "outline"}
                 className="flex-1 gap-2 justify-center hover:border-amber-500/50"
+                aria-pressed={formData.type === "holiday"}
                 onClick={() => {
                   // For holiday, pre-fill holiday date matching today's YYYY-MM-DD
                   const todayStr = todayISO();
@@ -490,14 +563,20 @@ function NotificationDialog({
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                 <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                  <strong>Holiday QR code blocking active:</strong> Subscribed members will NOT be allowed to generate QR dining codes or validate meal scans for the selected blocked meals.
+                  <strong>Holiday QR code blocking active:</strong> Subscribed members will NOT be
+                  allowed to generate QR dining codes or validate meal scans for the selected
+                  blocked meals.
                 </div>
               </div>
               <div className="grid gap-1 mt-3">
-                <label className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
+                <label
+                  htmlFor="notifications-holiday-date-yyyy-mm-dd"
+                  className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400"
+                >
                   Holiday Date (YYYY-MM-DD)
                 </label>
                 <Input
+                  id="notifications-holiday-date-yyyy-mm-dd"
                   type="date"
                   value={formData.holidayDate}
                   onChange={(e) => setFormData({ ...formData, holidayDate: e.target.value })}
@@ -515,7 +594,9 @@ function NotificationDialog({
                     <input
                       type="checkbox"
                       checked={formData.blockBreakfast}
-                      onChange={(e) => setFormData({ ...formData, blockBreakfast: e.target.checked })}
+                      onChange={(e) =>
+                        setFormData({ ...formData, blockBreakfast: e.target.checked })
+                      }
                       className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
                     />
                     Breakfast
@@ -546,16 +627,28 @@ function NotificationDialog({
           {formData.type !== "holiday" && (
             <div className="grid grid-cols-1 gap-3">
               <div className="grid gap-1">
-                <label className="text-[10px] font-bold uppercase text-muted-foreground">Display Starts</label>
+                <label
+                  htmlFor="notifications-display-starts"
+                  className="text-[10px] font-bold uppercase text-muted-foreground"
+                >
+                  Display Starts
+                </label>
                 <Input
+                  id="notifications-display-starts"
                   type="datetime-local"
                   value={formData.startTime}
                   onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
                 />
               </div>
               <div className="grid gap-1">
-                <label className="text-[10px] font-bold uppercase text-muted-foreground">Display Ends</label>
+                <label
+                  htmlFor="notifications-display-ends"
+                  className="text-[10px] font-bold uppercase text-muted-foreground"
+                >
+                  Display Ends
+                </label>
                 <Input
+                  id="notifications-display-ends"
                   type="datetime-local"
                   value={formData.endTime}
                   onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
@@ -572,7 +665,10 @@ function NotificationDialog({
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
               className="h-4.5 w-4.5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
             />
-            <label htmlFor="isActive" className="text-sm font-semibold text-foreground cursor-pointer select-none">
+            <label
+              htmlFor="isActive"
+              className="text-sm font-semibold text-foreground cursor-pointer select-none"
+            >
               Mark as Active (Show to students)
             </label>
           </div>
@@ -591,7 +687,7 @@ function NotificationDialog({
             )}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </AdminDialogContent>
     </Dialog>
   );
 }

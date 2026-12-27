@@ -1,3 +1,5 @@
+import { ConfirmDialog } from "@/components/messmate/ConfirmDialog";
+import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,19 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import {
-  Loader2,
-  Plus,
-  X,
-  Calendar as CalendarIcon,
-  Copy,
-  Trash2,
-  UtensilsCrossed,
-  CalendarDays,
-  Sparkles,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+import { Loader2, Plus, X, Copy, Trash2, UtensilsCrossed, CalendarDays } from "lucide-react";
 import { todayISO, formatDate, addDaysISO, formatTime12h } from "@/lib/messmate/dateHelpers";
 import { cn } from "@/lib/utils";
 import type { Meal, Menu } from "@/lib/messmate/types";
@@ -35,9 +25,25 @@ interface MealConfig {
   notes: string;
 }
 
+// Available configuration panels
+const CONFIG_PANELS: { meal: Meal; dietType: "Veg" | "Non-Veg" }[] = [
+  { meal: "Breakfast", dietType: "Veg" },
+  { meal: "Lunch", dietType: "Veg" },
+  { meal: "Lunch", dietType: "Non-Veg" },
+  { meal: "Dinner", dietType: "Veg" },
+  { meal: "Dinner", dietType: "Non-Veg" },
+];
+
 function MenuPlannerPage() {
   const qc = useQueryClient();
   const [selectedDate, setSelectedDate] = useState<string>(todayISO());
+
+  const strip = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const track = strip.current;
+    const day = track?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (track && day) track.scrollLeft = day.offsetLeft - (track.clientWidth - day.offsetWidth) / 2;
+  }, [selectedDate]);
 
   // Tag inputs state for each panel (key is meal_dietType)
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
@@ -78,15 +84,6 @@ function MenuPlannerPage() {
     return menusMap.get(selectedDate) ?? [];
   }, [menusMap, selectedDate]);
 
-  // Available configuration panels
-  const CONFIG_PANELS: { meal: Meal; dietType: "Veg" | "Non-Veg" }[] = [
-    { meal: "Breakfast", dietType: "Veg" },
-    { meal: "Lunch", dietType: "Veg" },
-    { meal: "Lunch", dietType: "Non-Veg" },
-    { meal: "Dinner", dietType: "Veg" },
-    { meal: "Dinner", dietType: "Non-Veg" },
-  ];
-
   // Set up local form state dynamically based on activeMenus
   const [mealConfigs, setMealConfigs] = useState<Record<string, MealConfig>>({});
 
@@ -96,7 +93,9 @@ function MenuPlannerPage() {
 
     CONFIG_PANELS.forEach(({ meal, dietType }) => {
       const key = `${meal}_${dietType}`;
-      const m = activeMenus.find((x) => x.meal === meal && x.dietType === dietType) || activeMenus.find((x) => x.meal === meal && !x.dietType && dietType === "Veg");
+      const m =
+        activeMenus.find((x) => x.meal === meal && x.dietType === dietType) ||
+        activeMenus.find((x) => x.meal === meal && !x.dietType && dietType === "Veg");
       nextConfigs[key] = {
         items: m?.items || [],
         notes: m?.notes || "",
@@ -125,13 +124,16 @@ function MenuPlannerPage() {
     },
   });
 
+  const [deleteTarget, setDeleteTarget] = useState<Menu | null>(null);
   // Mutation to delete a single meal menu
   const deleteMenuM = useMutation({
     mutationFn: (id: number) => menusApi.remove(id),
     onSuccess: () => {
+      setDeleteTarget(null);
       toast.success("Menu deleted successfully");
       qc.invalidateQueries({ queryKey: ["menus"] });
     },
+    onError: () => toast.error("Could not delete the menu."),
   });
 
   const handleAddTag = (key: string) => {
@@ -207,26 +209,19 @@ function MenuPlannerPage() {
   };
 
   return (
-    <div className="space-y-6 p-6 md:p-8">
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Menu Planner</h1>
-          <p className="text-sm text-muted-foreground">
-            Configure dates and plan delicious Breakfast, Lunch, and Dinner menus
-          </p>
-        </div>
+    <ModulePage
+      title="Menu Planner"
+      description="Edit dishes and kitchen notes for each meal and service date."
+      actions={
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
           {/* Quick Date Picker Input */}
-          <div className="flex items-center gap-2 w-full sm:w-44 h-10 rounded-xl border border-input bg-background px-3 text-sm focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-            <CalendarIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-            <input
-              type="date"
-              className="w-full bg-transparent border-0 p-0 text-sm font-medium focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
-              value={selectedDate}
-              onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-            />
-          </div>
+          <Input
+            aria-label="Menu service date"
+            type="date"
+            className="w-full sm:w-auto"
+            value={selectedDate}
+            onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+          />
           <Button
             variant="outline"
             size="sm"
@@ -236,20 +231,23 @@ function MenuPlannerPage() {
             <Copy className="h-4 w-4" /> Copy Yesterday
           </Button>
         </div>
-      </header>
-
+      }
+    >
       {/* Date Horizon Slider */}
       <Card className="p-3 border-border bg-card shadow-sm overflow-hidden">
         <div className="flex items-center justify-between gap-1 mb-2 px-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           <span className="flex items-center gap-1">
-            <CalendarDays className="h-3.5 w-3.5" /> Date Slider Horizon
+            <CalendarDays className="h-3.5 w-3.5" /> Service dates
           </span>
-          <span className="text-[10px] text-primary bg-primary/10 rounded-full px-2 py-0.5 font-mediumNormal">
-            Showing Local Time (IST)
+          <span className="text-[10px] text-primary bg-primary/10 rounded-full px-2 py-0.5 font-medium">
+            IST
           </span>
         </div>
         <div className="relative flex items-center">
-          <div className="flex w-full gap-2 overflow-x-auto pb-1 scrollbar-none snap-x">
+          <div
+            ref={strip}
+            className="relative flex w-full gap-2 overflow-x-auto pb-1 scrollbar-none snap-x"
+          >
             {dateList.map((dateStr) => {
               const { dayNum, dayName } = getDayDetails(dateStr);
               const isActive = dateStr === selectedDate;
@@ -258,17 +256,17 @@ function MenuPlannerPage() {
               return (
                 <button
                   key={dateStr}
+                  aria-pressed={isActive}
+                  aria-label={formatDate(dateStr) + (hasConfig ? ", menu saved" : "")}
                   onClick={() => setSelectedDate(dateStr)}
                   className={cn(
                     "flex flex-col items-center justify-center shrink-0 w-16 py-2.5 rounded-xl border text-center transition-all duration-200 snap-center relative",
                     isActive
-                      ? "bg-primary border-primary text-primary-foreground shadow-md shadow-primary/20 scale-[1.03]"
+                      ? "bg-primary border-primary text-primary-foreground"
                       : "bg-background hover:bg-accent border-muted/40 text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <span className="text-[10px] uppercase font-bold tracking-wider opacity-80">
-                    {dayName}
-                  </span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider">{dayName}</span>
                   <span className="text-lg font-black mt-0.5">{dayNum}</span>
 
                   {/* Indicator Dot if this date already has menu items configured */}
@@ -276,7 +274,7 @@ function MenuPlannerPage() {
                     <span
                       className={cn(
                         "absolute bottom-1.5 h-1.5 w-1.5 rounded-full",
-                        isActive ? "bg-primary-foreground" : "bg-primary animate-pulse",
+                        isActive ? "bg-primary-foreground" : "bg-primary",
                       )}
                     />
                   )}
@@ -287,163 +285,188 @@ function MenuPlannerPage() {
         </div>
       </Card>
 
-      {/* Active Selected Date Status Banner */}
-      <div className="flex items-center justify-between bg-accent/30 rounded-xl px-4 py-3 border border-border">
-        <span className="text-sm font-semibold">
-          Active Date: <span className="text-primary font-bold">{formatDate(selectedDate)}</span>
-        </span>
-        <Badge
-          variant="outline"
-          className="gap-1.5 bg-background shadow-xs font-semibold px-2.5 py-1"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-primary" /> Ready to Plan
-        </Badge>
-      </div>
+      <h2 className="text-xl font-semibold">{formatDate(selectedDate)}</h2>
+      <ModuleRead query={windowsQ} label="Meal windows" />
+      <ModuleRead query={menusQ} label="Menus">
+        {/* Meals Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {CONFIG_PANELS.map(({ meal, dietType }) => {
+            const key = `${meal}_${dietType}`;
+            const config = mealConfigs[key] || { items: [], notes: "" };
+            const dbMenu = activeMenus.find(
+              (m) =>
+                m.meal === meal && (m.dietType === dietType || (!m.dietType && dietType === "Veg")),
+            );
+            const isSaving =
+              saveMenuM.isPending &&
+              saveMenuM.variables?.meal === meal &&
+              saveMenuM.variables?.dietType === dietType;
 
-      {/* Meals Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {CONFIG_PANELS.map(({ meal, dietType }) => {
-          const key = `${meal}_${dietType}`;
-          const config = mealConfigs[key] || { items: [], notes: "" };
-          const dbMenu = activeMenus.find(
-            (m) => m.meal === meal && (m.dietType === dietType || (!m.dietType && dietType === "Veg"))
-          );
-          const isSaving = saveMenuM.isPending && saveMenuM.variables?.meal === meal && saveMenuM.variables?.dietType === dietType;
-
-          return (
-            <Card
-              key={key}
-              className={cn(
-                "flex flex-col overflow-hidden border-border bg-card shadow-sm hover:shadow-md transition-all duration-200",
-                config.items.length > 0 && "border-primary/20",
-              )}
-            >
-              {/* Meal Header */}
-              <div className="flex items-center justify-between p-4 border-b bg-muted/20">
-                <div className="flex items-center gap-2">
-                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
-                    <UtensilsCrossed className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-display font-bold leading-tight flex items-center gap-1.5">
-                      {meal}
-                      <Badge variant={dietType === "Veg" ? "default" : "destructive"} className="text-[9px] px-1 h-3.5 leading-none">
-                        {dietType}
-                      </Badge>
-                    </h3>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wide">
-                      {(() => {
-                        const w = windows.find((x) => x.meal === meal);
-                        return w
-                          ? `${formatTime12h(w.startTime)} - ${formatTime12h(w.endTime)}`
-                          : "";
-                      })()}
-                    </p>
-                  </div>
-                </div>
-                {dbMenu && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                    onClick={() => deleteMenuM.mutate(dbMenu.id)}
-                    title="Delete Menu"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+            return (
+              <Card
+                key={key}
+                className={cn(
+                  "flex flex-col overflow-hidden border-border bg-card shadow-sm hover:shadow-md transition-all duration-200",
+                  config.items.length > 0 && "border-primary/20",
                 )}
-              </div>
-
-              {/* Meal Body */}
-              <div className="flex-1 p-5 space-y-4">
-                {/* Food Items Input */}
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Dishes / Food Items
-                  </Label>
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Type dish & hit Enter or Add…"
-                      value={tagInputs[key] || ""}
-                      onChange={(e) =>
-                        setTagInputs((prev) => ({ ...prev, [key]: e.target.value }))
-                      }
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddTag(key);
-                        }
-                      }}
-                    />
-                    <Button size="icon" variant="secondary" onClick={() => handleAddTag(key)}>
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-
-                  {/* Render Tags */}
-                  <div className="flex flex-wrap gap-1.5 pt-1.5 min-h-[4.5rem] content-start">
-                    {config.items.length === 0 ? (
-                      <span className="text-xs text-muted-foreground/60 italic self-center mx-auto">
-                        No dishes added yet. Enter items above.
-                      </span>
-                    ) : (
-                      config.items.map((item) => (
+              >
+                {/* Meal Header */}
+                <div className="flex items-center justify-between p-4 border-b bg-muted/20">
+                  <div className="flex items-center gap-2">
+                    <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                      <UtensilsCrossed className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-display font-bold leading-tight flex items-center gap-1.5">
+                        {meal}
                         <Badge
-                          key={item}
-                          variant="secondary"
-                          className="pl-2.5 pr-1 py-1 rounded-full text-xs font-medium border border-border flex items-center gap-1 group bg-background/50 hover:bg-background transition-all duration-150"
+                          variant={dietType === "Veg" ? "default" : "destructive"}
+                          className="text-[9px] px-1 h-3.5 leading-none"
                         >
-                          {item}
-                          <button
-                            onClick={() => handleRemoveTag(key, item)}
-                            className="text-muted-foreground group-hover:text-destructive rounded-full p-0.5 hover:bg-muted transition-all duration-150"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
+                          {dietType}
                         </Badge>
-                      ))
-                    )}
+                      </h3>
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                        {(() => {
+                          const w = windows.find((x) => x.meal === meal);
+                          return w
+                            ? `${formatTime12h(w.startTime)} - ${formatTime12h(w.endTime)}`
+                            : "";
+                        })()}
+                      </p>
+                    </div>
+                  </div>
+                  {dbMenu && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                      onClick={() => setDeleteTarget(dbMenu)}
+                      aria-label={`Delete ${meal} ${dietType} menu`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+
+                {/* Meal Body */}
+                <div className="flex-1 p-5 space-y-4">
+                  {/* Food Items Input */}
+                  <div className="space-y-2">
+                    <Label
+                      htmlFor={`items-${key}`}
+                      className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+                    >
+                      Dishes / Food Items
+                    </Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id={`items-${key}`}
+                        placeholder="Type dish & hit Enter or Add…"
+                        value={tagInputs[key] || ""}
+                        onChange={(e) =>
+                          setTagInputs((prev) => ({ ...prev, [key]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddTag(key);
+                          }
+                        }}
+                      />
+                      <Button
+                        size="icon"
+                        variant="secondary"
+                        aria-label={`Add dish to ${dietType} ${meal}`}
+                        onClick={() => handleAddTag(key)}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+
+                    {/* Render Tags */}
+                    <div className="flex flex-wrap gap-1.5 pt-1.5 min-h-[4.5rem] content-start">
+                      {config.items.length === 0 ? (
+                        <span className="text-xs text-muted-foreground italic self-center mx-auto">
+                          No dishes added yet. Enter items above.
+                        </span>
+                      ) : (
+                        config.items.map((item) => (
+                          <Badge
+                            key={item}
+                            variant="secondary"
+                            className="pl-2.5 pr-1 py-1 rounded-full text-xs font-medium border border-border flex items-center gap-1 group bg-background/50 hover:bg-background transition-all duration-150"
+                          >
+                            {item}
+                            <button
+                              aria-label={`Remove ${item}`}
+                              onClick={() => handleRemoveTag(key, item)}
+                              className="text-muted-foreground group-hover:text-destructive rounded-full p-0.5 hover:bg-muted transition-all duration-150"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </Badge>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Special Note */}
+                  <div className="space-y-2">
+                    <Label
+                      htmlFor={`notes-${key}`}
+                      className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+                    >
+                      Special Note / Sweets
+                    </Label>
+                    <Input
+                      id={`notes-${key}`}
+                      placeholder="e.g. Special Mango Halwa! 🥭"
+                      value={config.notes}
+                      onChange={(e) =>
+                        setMealConfigs((prev) => ({
+                          ...prev,
+                          [key]: { ...prev[key], notes: e.target.value },
+                        }))
+                      }
+                    />
                   </div>
                 </div>
 
-                {/* Special Note */}
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Special Note / Sweets
-                  </Label>
-                  <Input
-                    placeholder="e.g. Special Mango Halwa! 🥭"
-                    value={config.notes}
-                    onChange={(e) =>
-                      setMealConfigs((prev) => ({
-                        ...prev,
-                        [key]: { ...prev[key], notes: e.target.value },
-                      }))
-                    }
-                  />
+                {/* Meal Footer Save Button */}
+                <div className="p-4 border-t bg-muted/10">
+                  <Button
+                    className="w-full font-bold shadow-sm"
+                    disabled={isSaving}
+                    onClick={() => handleSaveMeal(meal, dietType, key)}
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Menu…
+                      </>
+                    ) : (
+                      "Save Menu"
+                    )}
+                  </Button>
                 </div>
-              </div>
-
-              {/* Meal Footer Save Button */}
-              <div className="p-4 border-t bg-muted/10">
-                <Button
-                  className="w-full font-bold shadow-sm"
-                  disabled={isSaving}
-                  onClick={() => handleSaveMeal(meal, dietType, key)}
-                >
-                  {isSaving ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Menu…
-                    </>
-                  ) : (
-                    "Save Menu"
-                  )}
-                </Button>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-    </div>
+              </Card>
+            );
+          })}
+        </div>
+      </ModuleRead>
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete saved menu?"
+        description={
+          deleteTarget
+            ? `Remove the ${deleteTarget.dietType || "Veg"} ${deleteTarget.meal} menu for ${formatDate(deleteTarget.date)}?`
+            : ""
+        }
+        confirmText="Delete menu"
+        isPending={deleteMenuM.isPending}
+        onConfirm={() => deleteTarget && deleteMenuM.mutate(deleteTarget.id)}
+      />
+    </ModulePage>
   );
 }
