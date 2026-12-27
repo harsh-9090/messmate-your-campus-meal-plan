@@ -9,7 +9,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,7 +68,7 @@ function AdminSettingsPage() {
                   <h3 className="font-display text-xl font-bold text-destructive flex items-center gap-2">
                     <ShieldAlert className="w-5 h-5" /> Factory reset
                   </h3>
-                  <p className="text-sm text-destructive/80 mt-1 max-w-xl font-medium">
+                  <p className="text-sm text-destructive mt-1 max-w-xl font-medium">
                     Performing a Factory Reset will permanently wipe all operational data (members,
                     scan logs, payments, etc.) but retain admin accounts and configurations.
                   </p>
@@ -92,10 +98,10 @@ function AdminSettingsPage() {
               </DialogHeader>
 
               <div className="space-y-4 py-2">
-                <p className="text-sm text-muted-foreground text-center">
+                <DialogDescription className="text-sm text-muted-foreground text-center">
                   This action <span className="font-bold text-foreground">cannot be undone</span>.
                   This will permanently delete all students, scan logs, subscriptions, and payments.
-                </p>
+                </DialogDescription>
 
                 <div className="bg-muted p-4 rounded-xl border space-y-2">
                   <p className="text-sm font-medium">

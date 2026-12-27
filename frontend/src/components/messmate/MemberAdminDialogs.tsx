@@ -80,7 +80,7 @@ export function RenewMemberDialog({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <AdminDialogContent className="max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent aria-describedby={undefined} className="max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Renew Subscription</DialogTitle>
           <div className="text-sm text-muted-foreground">
@@ -262,7 +262,7 @@ export function RecordPaymentDialog({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <AdminDialogContent className="max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent aria-describedby={undefined} className="max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Record Payment for {member.name}</DialogTitle>
         </DialogHeader>

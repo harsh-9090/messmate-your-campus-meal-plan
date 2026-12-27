@@ -3,8 +3,9 @@ import { StatusBadge, TextField, EmptyRecords } from "@/components/admin/RecordC
 import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { staffApi } from "@/lib/messmate/api";
-import React, { useState, useEffect } from "react";
+import { accountPasswordError, passwordHint } from "@/components/admin/password";
+import { authApi, staffApi } from "@/lib/messmate/api";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -22,7 +23,6 @@ import { UserPlus, Shield, UserCog, Mail, Phone, Trash2, Edit, Loader2 } from "l
 import { toast } from "sonner";
 import type { Member } from "@/lib/messmate/types";
 import { useAuth } from "@/lib/messmate/auth";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { ConfirmDialog } from "@/components/messmate/ConfirmDialog";
 
 export const Route = createFileRoute("/admin/staff")({
@@ -31,9 +31,8 @@ export const Route = createFileRoute("/admin/staff")({
 });
 
 function StaffPage() {
-  const isMobile = useIsMobile();
   const qc = useQueryClient();
-  const { user: currentUser } = useAuth();
+  const currentUser = useAuth((state) => state.user);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<Member | null>(null);
   const [deletingStaff, setDeletingStaff] = useState<Member | null>(null);
@@ -303,9 +302,20 @@ function StaffDialog({
     role: "staff" as "staff" | "admin",
   });
 
+  const [attempted, setAttempted] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const passwordError =
+    staff && !formData.password ? undefined : accountPasswordError(formData.password);
+  const email = formData.email.trim().toLowerCase();
+  const changingEmail = !!staff && email !== staff.email.trim().toLowerCase();
+
   // Sync form data when dialog opens or staff changes
   useEffect(() => {
     if (open) {
+      setAttempted(false);
+      setOtp("");
+      setVerificationEmail("");
       if (staff) {
         setFormData({
           memberId: staff.memberId || "",
@@ -321,9 +331,24 @@ function StaffDialog({
     }
   }, [open, staff]);
 
+  const requestCode = useMutation({
+    mutationFn: () => authApi.requestEmailOTP(email, staff!.memberId, formData.name),
+    onSuccess: () => {
+      setOtp("");
+      setVerificationEmail(email);
+      requestAnimationFrame(() => document.getElementById("staff-email-code")?.focus());
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const mutation = useMutation({
-    mutationFn: (data: typeof formData) =>
-      staff ? staffApi.update(staff.memberId, data) : staffApi.create(data),
+    mutationFn: () => {
+      const data = {
+        ...formData,
+        password: formData.password || undefined,
+        otp: changingEmail ? otp : undefined,
+      };
+      return staff ? staffApi.update(staff.memberId, data) : staffApi.create(data);
+    },
     onSuccess: () => {
       toast.success(staff ? "Account updated" : "Team member added");
       qc.invalidateQueries({ queryKey: ["staff"] });
@@ -333,94 +358,157 @@ function StaffDialog({
     onError: (e) => toast.error(e?.message ?? "Operation failed"),
   });
 
+  const pending = mutation.isPending || requestCode.isPending;
+  const needsCode = changingEmail && verificationEmail !== email;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <AdminDialogContent className="sm:max-w-md w-[95vw] rounded-2xl">
+    <Dialog open={open} onOpenChange={(value) => !pending && onOpenChange(value)}>
+      <AdminDialogContent aria-describedby={undefined} className="sm:max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>{staff ? "Edit Team Member" : "Add Team Member"}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <TextField
-            id="staff-staff-id-unique"
-            label="Staff ID (Unique)"
-            placeholder="STAFF01"
-            value={formData.memberId}
-            onChange={(e) => setFormData({ ...formData, memberId: e.target.value.toUpperCase() })}
-          />
-          <TextField
-            id="staff-full-name"
-            label="Full name"
-            required
-            placeholder="John Doe"
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          />
-          <TextField
-            id="staff-email-address"
-            label="Email address"
-            required
-            type="email"
-            placeholder="john@example.com"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-          />
-          <TextField
-            id="staff-mobile-number"
-            label="Mobile number"
-            placeholder="9988776655"
-            value={formData.mobile}
-            onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-          />
-          <TextField
-            id="staff-password"
-            label={staff ? "Reset password (optional)" : "Password"}
-            required={!staff}
-            type="password"
-            placeholder="••••••••"
-            autoComplete="new-password"
-            value={formData.password}
-            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-          />
-          <div className="grid gap-2">
-            <span id="staff-role-label" className="text-sm font-medium">
-              Role
-            </span>
-            <div className="flex gap-2" role="group" aria-labelledby="staff-role-label">
-              <Button
-                type="button"
-                aria-pressed={formData.role === "staff"}
-                variant={formData.role === "staff" ? "default" : "outline"}
-                className="flex-1 gap-2"
-                onClick={() => setFormData({ ...formData, role: "staff" })}
-              >
-                <UserCog className="h-4 w-4" /> Staff
-              </Button>
-              <Button
-                type="button"
-                aria-pressed={formData.role === "admin"}
-                variant={formData.role === "admin" ? "default" : "outline"}
-                className="flex-1 gap-2"
-                onClick={() => setFormData({ ...formData, role: "admin" })}
-              >
-                <Shield className="h-4 w-4" /> Admin
-              </Button>
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={() => mutation.mutate(formData)} disabled={mutation.isPending}>
-            {mutation.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : staff ? (
-              "Save Changes"
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (pending) return;
+            setAttempted(true);
+            if (passwordError) {
+              document.getElementById("staff-password")?.focus();
+              return;
+            }
+            if (needsCode) requestCode.mutate();
+            else mutation.mutate();
+          }}
+        >
+          <fieldset disabled={pending} className="grid min-w-0 gap-4 py-4">
+            {staff ? (
+              <TextField
+                id="staff-staff-id-unique"
+                label="Staff ID (Unique)"
+                placeholder="STAFF01"
+                value={formData.memberId}
+                onChange={(e) =>
+                  setFormData({ ...formData, memberId: e.target.value.toUpperCase() })
+                }
+              />
             ) : (
-              "Create Account"
+              <p className="text-sm text-muted-foreground">
+                A staff ID will be assigned when the account is created.
+              </p>
             )}
-          </Button>
-        </DialogFooter>
+            <TextField
+              id="staff-full-name"
+              label="Full name"
+              required
+              placeholder="John Doe"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            />
+            <TextField
+              id="staff-email-address"
+              label="Email address"
+              required
+              type="email"
+              placeholder="john@example.com"
+              value={formData.email}
+              onChange={(e) => {
+                setVerificationEmail("");
+                setOtp("");
+                setFormData({ ...formData, email: e.target.value });
+              }}
+            />
+            {changingEmail && !needsCode && (
+              <div className="space-y-2">
+                <TextField
+                  id="staff-email-code"
+                  label="Email verification code"
+                  autoComplete="one-time-code"
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => requestCode.mutate()}
+                >
+                  Resend code
+                </Button>
+              </div>
+            )}
+            <TextField
+              id="staff-mobile-number"
+              label="Mobile number"
+              placeholder="9988776655"
+              value={formData.mobile}
+              onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+            />
+            <TextField
+              id="staff-password"
+              error={attempted ? passwordError : undefined}
+              aria-describedby="staff-password-hint"
+              label={staff ? "Reset password (optional)" : "Password"}
+              required={!staff}
+              type="password"
+              placeholder="••••••••"
+              autoComplete="new-password"
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            />
+            <p id="staff-password-hint" className="-mt-2 text-xs text-muted-foreground">
+              {attempted && passwordError ? null : passwordHint}
+            </p>
+            <div className="grid gap-2">
+              <span id="staff-role-label" className="text-sm font-medium">
+                Role
+              </span>
+              <div className="flex gap-2" role="group" aria-labelledby="staff-role-label">
+                <Button
+                  type="button"
+                  aria-pressed={formData.role === "staff"}
+                  variant={formData.role === "staff" ? "default" : "outline"}
+                  className="flex-1 gap-2"
+                  onClick={() => setFormData({ ...formData, role: "staff" })}
+                >
+                  <UserCog className="h-4 w-4" /> Staff
+                </Button>
+                <Button
+                  type="button"
+                  aria-pressed={formData.role === "admin"}
+                  variant={formData.role === "admin" ? "default" : "outline"}
+                  className="flex-1 gap-2"
+                  onClick={() => setFormData({ ...formData, role: "admin" })}
+                >
+                  <Shield className="h-4 w-4" /> Admin
+                </Button>
+              </div>
+            </div>
+          </fieldset>
+          <DialogFooter>
+            <Button
+              type="button"
+              disabled={pending}
+              variant="ghost"
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {needsCode
+                ? "Send verification code"
+                : changingEmail
+                  ? "Verify & save"
+                  : staff
+                    ? "Save Changes"
+                    : "Create Account"}
+            </Button>
+          </DialogFooter>
+        </form>
       </AdminDialogContent>
     </Dialog>
   );

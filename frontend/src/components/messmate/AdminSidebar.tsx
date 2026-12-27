@@ -33,6 +33,7 @@ export function AdminSidebar({
     <div className="adm-navigation" data-compact={compact}>
       <Link
         to="/admin"
+        activeOptions={{ exact: true }}
         className="adm-brand"
         aria-label={compact ? "Mom’s Kitchen dashboard" : undefined}
         onClick={onNavigate}

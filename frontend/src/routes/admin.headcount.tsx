@@ -1,12 +1,12 @@
 import { Input } from "@/components/ui/input";
 import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { skipsApi } from "@/lib/messmate/api";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ChefHat, TrendingDown, Users, UtensilsCrossed, Info, ChevronDown } from "lucide-react";
+import { ChefHat, TrendingDown, Users, UtensilsCrossed, ChevronDown } from "lucide-react";
 import { todayISO, formatDate, addDaysISO } from "@/lib/messmate/dateHelpers";
 import { cn } from "@/lib/utils";
 
@@ -162,7 +162,7 @@ function KitchenForecastPage() {
                   key={day.date}
                   className={cn(
                     "border-border bg-card shadow-sm transition-all duration-200 overflow-hidden",
-                    isExpanded ? "p-6" : "p-4 hover:bg-muted/5",
+                    isExpanded ? "p-3 sm:p-5" : "px-4 py-2 hover:bg-muted/50",
                   )}
                 >
                   {/* Accordion Header */}
@@ -170,7 +170,7 @@ function KitchenForecastPage() {
                     aria-expanded={isExpanded}
                     onClick={() => toggleDate(day.date)}
                     className={cn(
-                      "flex w-full flex-wrap gap-2 items-center justify-between font-display text-left focus:outline-none cursor-pointer",
+                      "flex w-full min-h-11 flex-wrap gap-2 items-center justify-between font-display text-left focus:outline-none cursor-pointer",
                       isExpanded && "border-b pb-4 mb-4",
                     )}
                   >
@@ -203,7 +203,7 @@ function KitchenForecastPage() {
 
                   {/* Accordion Content */}
                   {isExpanded && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 animate-in fade-in slide-in-from-top-1 duration-200">
                       {(["Breakfast", "Lunch", "Dinner"] as const).map((meal) => {
                         const mData = day.meals[meal];
                         const skipsPercent =
@@ -214,11 +214,11 @@ function KitchenForecastPage() {
                         return (
                           <div
                             key={meal}
-                            className="rounded-xl border border-border p-4 space-y-3 bg-muted/5 hover:bg-muted/10 transition-all duration-150"
+                            className="rounded-xl border border-border p-2.5 xl:p-4 space-y-3 bg-muted/5 hover:bg-muted/10 transition-all duration-150"
                           >
                             <div className="flex items-center justify-between border-b pb-2">
                               <span className="font-bold flex items-center gap-1.5 text-sm text-foreground">
-                                <UtensilsCrossed className="h-4 w-4 text-primary/80" />
+                                <UtensilsCrossed className="h-4 w-4 text-primary" />
                                 {meal}
                               </span>
                               {mData.skips > 0 && (
@@ -231,8 +231,8 @@ function KitchenForecastPage() {
                               )}
                             </div>
 
-                            <div className="grid grid-cols-3 gap-2 text-center">
-                              <div className="bg-background rounded-lg p-2 border border-border/40">
+                            <div className="grid grid-cols-3 gap-1.5 text-center">
+                              <div className="bg-background rounded-lg px-0.5 py-2 border border-border/40">
                                 <div className="text-xs text-muted-foreground font-semibold font-medium">
                                   Active
                                 </div>
@@ -240,15 +240,13 @@ function KitchenForecastPage() {
                                   {mData.activeSubscribers}
                                 </div>
                               </div>
-                              <div className="bg-background rounded-lg p-2 border border-border/40">
+                              <div className="bg-background rounded-lg px-0.5 py-2 border border-border/40">
                                 <div className="text-xs text-muted-foreground font-semibold font-medium">
                                   Skips
                                 </div>
-                                <div className="font-black text-sm text-amber-600 dark:text-amber-400">
-                                  {mData.skips}
-                                </div>
+                                <div className="font-black text-sm text-warning">{mData.skips}</div>
                               </div>
-                              <div className="bg-primary/5 rounded-lg p-2 border border-primary/20">
+                              <div className="bg-secondary rounded-lg px-0.5 py-2 border border-border">
                                 <div className="text-xs text-primary font-bold">To Cook</div>
                                 <div className="font-black text-base text-primary">
                                   {mData.expectedPortions}
@@ -266,7 +264,7 @@ function KitchenForecastPage() {
                               </div>
                               <div className="h-2 w-full bg-muted dark:bg-muted/20 rounded-full overflow-hidden flex">
                                 <div
-                                  className="bg-primary h-full transition-all duration-300"
+                                  className="bg-primary dark:bg-success h-full"
                                   style={{
                                     width: `${
                                       mData.activeSubscribers > 0
@@ -276,7 +274,7 @@ function KitchenForecastPage() {
                                   }}
                                 />
                                 <div
-                                  className="bg-amber-500 h-full transition-all duration-300"
+                                  className="bg-warning h-full"
                                   style={{
                                     width: `${
                                       mData.activeSubscribers > 0

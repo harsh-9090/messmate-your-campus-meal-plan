@@ -1,4 +1,5 @@
 import { ChartData } from "@/components/admin/ChartData";
+import { chartTooltipProps } from "@/components/admin/chartTooltip";
 import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -6,7 +7,7 @@ import { reportsApi } from "@/lib/messmate/api";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Download, Loader2, Utensils, Calendar } from "lucide-react";
+import { Download, Utensils, Calendar } from "lucide-react";
 import { todayISO, formatINR } from "@/lib/messmate/dateHelpers";
 import { format, parseISO } from "date-fns";
 import { useState, useMemo } from "react";
@@ -187,17 +188,13 @@ function ReportsPage() {
 
           <div className="flex flex-wrap items-center gap-3">
             {/* Period sub-tabs */}
-            <div className="inline-flex rounded-full bg-slate-100 dark:bg-slate-900 p-1 border">
+            <div className="module-period w-full sm:w-auto">
               {(["day", "month", "year"] as const).map((p) => (
                 <button
                   key={p}
                   aria-pressed={period === p}
                   onClick={() => setPeriod(p)}
-                  className={`rounded-full px-4 py-1 text-xs font-semibold tracking-wide capitalize transition-all duration-300 cursor-pointer ${
-                    period === p
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+                  className="flex-1 cursor-pointer"
                 >
                   {p === "day" ? "Daywise" : p === "month" ? "Monthwise" : "Yearwise"}
                 </button>
@@ -233,7 +230,7 @@ function ReportsPage() {
                   onChange={(e) => setSelectedYear(e.target.value)}
                 >
                   {["2026", "2025", "2024"].map((y) => (
-                    <option key={y} value={y} className="dark:bg-slate-900">
+                    <option key={y} value={y} className="bg-card">
                       {y}
                     </option>
                   ))}
@@ -257,28 +254,32 @@ function ReportsPage() {
                 <div className="font-display text-2xl font-bold mt-1 text-warning">
                   {breakfastCount}
                 </div>
-                <div className="text-[10px] text-muted-foreground mt-1">Members served</div>
+                <div className="text-[10px] text-muted-foreground mt-1">Servings recorded</div>
               </div>
               <div className="rounded-lg border p-4 bg-muted/10">
                 <div className="text-xs uppercase tracking-wider text-muted-foreground">Lunch</div>
                 <div className="font-display text-2xl font-bold mt-1 text-success">
                   {lunchCount}
                 </div>
-                <div className="text-[10px] text-muted-foreground mt-1">Members served</div>
+                <div className="text-[10px] text-muted-foreground mt-1">Servings recorded</div>
               </div>
               <div className="rounded-lg border p-4 bg-muted/10">
                 <div className="text-xs uppercase tracking-wider text-muted-foreground">Dinner</div>
                 <div className="font-display text-2xl font-bold mt-1 text-[var(--module-series-3)]">
                   {dinnerCount}
                 </div>
-                <div className="text-[10px] text-muted-foreground mt-1">Members served</div>
+                <div className="text-[10px] text-muted-foreground mt-1">Servings recorded</div>
               </div>
               <div className="rounded-lg border p-4 bg-primary/5 border-primary/20">
-                <div className="text-xs uppercase tracking-wider text-primary">Total Meals</div>
+                <div className="text-xs uppercase tracking-wider text-primary">
+                  {period === "day" ? "Total scans" : "Total meals"}
+                </div>
                 <div className="font-display text-2xl font-bold mt-1 text-primary">
                   {totalMealsCount}
                 </div>
-                <div className="text-[10px] text-muted-foreground mt-1">Scanned check-ins</div>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  {period === "day" ? "Allowed and denied" : "Servings recorded"}
+                </div>
               </div>
             </div>
 
@@ -287,14 +288,18 @@ function ReportsPage() {
               <h4 className="text-xs uppercase tracking-wider text-muted-foreground mb-3 text-center md:text-left">
                 Meal Distribution Ratio
               </h4>
-              {totalMealsCount === 0 ? (
+              {distributionChartData.length === 0 ? (
                 <div className="text-center text-sm text-muted-foreground py-8">
                   No meal consumption data recorded for this period.
                 </div>
               ) : (
-                <div className="h-48 w-full flex items-center justify-center">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
+                <div className="h-60 w-full">
+                  <ResponsiveContainer
+                    initialDimension={{ width: 0, height: 240 }}
+                    width="100%"
+                    height="100%"
+                  >
+                    <PieChart accessibilityLayer>
                       <Pie
                         isAnimationActive={false}
                         data={distributionChartData}
@@ -309,8 +314,11 @@ function ReportsPage() {
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value) => [`${value} served`, "Total"]} />
-                      <Legend verticalAlign="bottom" height={36} />
+                      <Tooltip
+                        {...chartTooltipProps}
+                        formatter={(value) => [`${value} served`, "Total"]}
+                      />
+                      <Legend verticalAlign="bottom" wrapperStyle={{ fontSize: 12 }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -322,24 +330,16 @@ function ReportsPage() {
 
       {/* Weekly consumption chart */}
       <Card className="p-5">
-        <h3 className="mb-4 font-display text-lg font-bold">
-          Weekly Check-in Trends (last 7 days)
-        </h3>
+        <h3 className="mb-4 font-display text-lg font-bold">Meal servings (last 7 days)</h3>
         <ModuleRead query={weeklyQ} label="Weekly servings">
           {totalMealsWeek > 0 ? (
             <div className="h-72">
-              <ResponsiveContainer>
-                <BarChart data={weekly}>
+              <ResponsiveContainer initialDimension={{ width: 0, height: 288 }}>
+                <BarChart accessibilityLayer data={weekly}>
                   <CartesianGrid strokeDasharray="3 3" stroke="currentColor" strokeOpacity={0.1} />
                   <XAxis dataKey="date" stroke="currentColor" fontSize={11} />
                   <YAxis stroke="currentColor" fontSize={11} allowDecimals={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: "var(--popover)",
-                      border: "1px solid var(--border)",
-                      borderRadius: 8,
-                    }}
-                  />
+                  <Tooltip {...chartTooltipProps} />
                   <Bar
                     isAnimationActive={false}
                     dataKey="meals"

@@ -4,7 +4,7 @@ import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notificationsApi } from "@/lib/messmate/api";
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,14 +21,11 @@ import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui
 import {
   Megaphone,
   Calendar,
-  Clock,
   Trash2,
   Edit,
   Loader2,
   AlertTriangle,
   PlusCircle,
-  CheckCircle,
-  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { todayISO } from "@/lib/messmate/dateHelpers";
@@ -488,7 +485,7 @@ function NotificationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <AdminDialogContent className="sm:max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent aria-describedby={undefined} className="sm:max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>{notification ? "Edit Announcement" : "Create Announcement"}</DialogTitle>
         </DialogHeader>
@@ -502,7 +499,7 @@ function NotificationDialog({
             </label>
             <Input
               id="notifications-title"
-              placeholder="e.g. Diwali Holiday Announcement"
+              placeholder="e.g. Diwali holiday"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
             />

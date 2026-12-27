@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart, Bar, CartesianGrid, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
+import { MEALS as meals } from "@/lib/messmate/constants";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart3 } from "lucide-react";
 import { reportsApi } from "@/lib/messmate/api";
 import { formatDate } from "@/lib/messmate/dateHelpers";
 import { QueryStatus } from "./QueryStatus";
 
-const meals = ["Breakfast", "Lunch", "Dinner"] as const;
-const shortDate = (iso: string) => formatDate(iso).slice(0, 6);
+const MealTrendChart = lazy(() => import("./MealTrendChart"));
 
 export function MealTrend() {
   const [days, setDays] = useState(7);
@@ -45,57 +45,13 @@ export function MealTrend() {
             ))}
           </ul>
           <div className="ov-chart">
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <BarChart
-                data={rows}
-                accessibilityLayer
-                title="Daily servings by meal"
-                margin={{ top: 8, right: 12, bottom: 0, left: -16 }}
-                barCategoryGap="28%"
-              >
-                <CartesianGrid stroke="var(--border)" vertical={false} strokeDasharray="3 4" />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={shortDate}
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={10}
-                  minTickGap={16}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  axisLine={false}
-                  tickLine={false}
-                  width={48}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                />
-                <Tooltip
-                  labelFormatter={(value) => formatDate(String(value))}
-                  cursor={{ fill: "var(--muted)" }}
-                  contentStyle={{
-                    background: "var(--popover)",
-                    color: "var(--popover-foreground)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 8,
-                    fontSize: 13,
-                  }}
-                  itemStyle={{ color: "var(--foreground)" }}
-                  isAnimationActive={false}
-                />
-                {meals.map((meal) => (
-                  <Bar
-                    key={meal}
-                    name={meal}
-                    stackId="meals"
-                    dataKey={meal}
-                    fill={`var(--ov-${meal})`}
-                    maxBarSize={42}
-                    isAnimationActive={false}
-                  />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
+            <Suspense
+              fallback={
+                <Skeleton className="h-full bg-muted" aria-label="Loading chart" role="status" />
+              }
+            >
+              <MealTrendChart rows={rows} />
+            </Suspense>
           </div>
         </>
       ) : (
@@ -124,7 +80,7 @@ export function MealTrend() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.date}>
-                  <th scope="row">{shortDate(row.date)}</th>
+                  <th scope="row">{formatDate(row.date)}</th>
                   {meals.map((m) => (
                     <td key={m}>{row[m]}</td>
                   ))}

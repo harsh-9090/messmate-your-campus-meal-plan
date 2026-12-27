@@ -142,7 +142,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <Menu size={20} />
               </button>
               <nav className="adm-crumb" aria-label="Breadcrumb">
-                <Link to="/admin" aria-label="Mom’s Kitchen workspace">
+                <Link
+                  to="/admin"
+                  activeOptions={{ exact: true }}
+                  aria-label="Mom’s Kitchen workspace"
+                >
                   <img
                     className="adm-mobile-crest"
                     src="/apple-touch-icon.png"
@@ -167,7 +171,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 >
                   <Megaphone size={19} />
                 </Link>
-                <ThemeToggle />
+                <ThemeToggle transition="fade" />
                 <AccountMenu />
               </div>
             </div>

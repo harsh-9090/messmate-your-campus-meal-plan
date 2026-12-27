@@ -1,4 +1,5 @@
 import { ChartData } from "@/components/admin/ChartData";
+import { chartTooltipProps } from "@/components/admin/chartTooltip";
 import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -107,8 +108,16 @@ function AdminAnalytics() {
           <ModuleRead query={trendQ} label="Meal trend">
             {trendData.some((row) => row.Breakfast || row.Lunch || row.Dinner) ? (
               <div className="h-72">
-                <ResponsiveContainer width="99%" height="100%">
-                  <BarChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <ResponsiveContainer
+                  initialDimension={{ width: 0, height: 288 }}
+                  width="99%"
+                  height="100%"
+                >
+                  <BarChart
+                    accessibilityLayer
+                    data={trendData}
+                    margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                  >
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                     <XAxis
                       dataKey="date"
@@ -117,14 +126,7 @@ function AdminAnalytics() {
                       tickFormatter={(val) => formatDate(val).split(",")[0]}
                     />
                     <YAxis stroke="currentColor" fontSize={11} allowDecimals={false} />
-                    <Tooltip
-                      contentStyle={{
-                        background: "var(--popover)",
-                        border: "1px solid var(--border)",
-                        borderRadius: 8,
-                      }}
-                      labelFormatter={(val) => formatDate(val)}
-                    />
+                    <Tooltip {...chartTooltipProps} labelFormatter={(val) => formatDate(val)} />
                     <Legend wrapperStyle={{ fontSize: "12px" }} />
                     <Bar
                       isAnimationActive={false}
@@ -170,17 +172,15 @@ function AdminAnalytics() {
           <ModuleRead query={overviewQ} label="Plan distribution">
             {planChart.length > 0 && (
               <div className="h-64">
-                <ResponsiveContainer width="99%" height="100%">
-                  <BarChart data={planChart}>
+                <ResponsiveContainer
+                  initialDimension={{ width: 0, height: 256 }}
+                  width="99%"
+                  height="100%"
+                >
+                  <BarChart accessibilityLayer data={planChart}>
                     <XAxis dataKey="name" stroke="currentColor" fontSize={11} />
                     <YAxis stroke="currentColor" fontSize={11} allowDecimals={false} />
-                    <Tooltip
-                      contentStyle={{
-                        background: "var(--popover)",
-                        border: "1px solid var(--border)",
-                        borderRadius: 8,
-                      }}
-                    />
+                    <Tooltip {...chartTooltipProps} />
                     <Bar
                       isAnimationActive={false}
                       dataKey="value"

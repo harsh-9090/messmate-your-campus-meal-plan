@@ -210,10 +210,10 @@ function AdminRenewals() {
                       </div>
                     </div>
 
-                    <div className="flex gap-2 pt-2 border-t">
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t">
                       <Button
-                        variant="destructive"
-                        className="flex-1"
+                        variant="outline"
+                        className="text-destructive border-destructive/60 hover:text-destructive hover:bg-destructive/10"
                         disabled={rejectM.isPending}
                         onClick={() => setRejecting(req)}
                       >

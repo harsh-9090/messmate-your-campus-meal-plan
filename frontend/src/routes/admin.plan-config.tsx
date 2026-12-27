@@ -10,19 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { PlanIcons } from "@/components/messmate/PlanBadge";
 import { formatINR, formatTime12h } from "@/lib/messmate/dateHelpers";
 import { toast } from "sonner";
-import {
-  Plus,
-  Edit2,
-  Loader2,
-  Check,
-  X,
-  Trash2,
-  Power,
-  PowerOff,
-  Sun,
-  Utensils,
-  Moon,
-} from "lucide-react";
+import { Plus, Edit2, Loader2, Trash2, Power, PowerOff, Sun, Utensils, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MEALS } from "@/lib/messmate/constants";
@@ -123,7 +111,7 @@ function PlanConfigPage() {
               return (
                 <div
                   key={p.planId}
-                  className={`group relative rounded-xl border p-3 sm:p-4 transition-all ${p.isActive ? "hover:border-primary/50" : "bg-muted/30 opacity-60"}`}
+                  className={`group relative rounded-xl border p-3 sm:p-4 transition-all ${p.isActive ? "hover:border-primary/50" : "bg-muted/40"}`}
                 >
                   <div className="flex items-start justify-between gap-1">
                     <div>
@@ -132,24 +120,24 @@ function PlanConfigPage() {
                           {p.label}
                         </div>
                         {!p.isActive && (
-                          <Badge variant="outline" className="text-[9px] h-3.5 px-1">
+                          <Badge variant="outline" className="text-[11px] min-h-5 px-1">
                             Inactive
                           </Badge>
                         )}
                         {p.dietType === "Non-Veg" && (
-                          <Badge variant="destructive" className="text-[9px] h-3.5 px-1">
+                          <Badge variant="destructive" className="text-[11px] min-h-5 px-1">
                             Non-Veg
                           </Badge>
                         )}
                         {p.dietType === "Both" && (
-                          <Badge variant="secondary" className="text-[9px] h-3.5 px-1">
+                          <Badge variant="secondary" className="text-[11px] min-h-5 px-1">
                             Both
                           </Badge>
                         )}
                         {(!p.dietType || p.dietType === "Veg") && (
                           <Badge
                             variant="outline"
-                            className="text-[9px] h-3.5 px-1 text-success border-success/30 bg-success/10"
+                            className="text-[11px] min-h-5 px-1 text-success border-success/30 bg-success/10"
                           >
                             Veg
                           </Badge>
@@ -390,14 +378,14 @@ function AddPlanDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <AdminDialogContent className="sm:max-w-lg w-[95vw] rounded-2xl">
+      <AdminDialogContent aria-describedby={undefined} className="sm:max-w-lg w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Add New Plan</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 items-end gap-4">
             <div className="space-y-2">
-              <Label htmlFor="add-plan-plan-id-e-g-vip-30">Plan ID (e.g. VIP_30)</Label>
+              <Label htmlFor="add-plan-plan-id-e-g-vip-30">Plan ID</Label>
               <Input
                 id="add-plan-plan-id-e-g-vip-30"
                 placeholder="VIP_30"
@@ -406,7 +394,7 @@ function AddPlanDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="add-plan-label-display-name">Label (Display Name)</Label>
+              <Label htmlFor="add-plan-label-display-name">Display name</Label>
               <Input
                 id="add-plan-label-display-name"
                 placeholder="Premium Plan"
@@ -415,7 +403,7 @@ function AddPlanDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 items-end gap-4">
             <div className="space-y-2">
               <Label htmlFor="add-plan-price-for-duration">Price for duration (₹)</Label>
               <Input
@@ -439,9 +427,9 @@ function AddPlanDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Diet Type</Label>
+            <Label htmlFor="add-plan-diet">Diet Type</Label>
             <Select value={dietType} onValueChange={(v) => setDietType(v as typeof dietType)}>
-              <SelectTrigger>
+              <SelectTrigger id="add-plan-diet">
                 <SelectValue placeholder="Select Diet Type" />
               </SelectTrigger>
               <SelectContent>
@@ -453,7 +441,7 @@ function AddPlanDialog({
           </div>
           <div className="space-y-2">
             <Label>Included Meals</Label>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
               {MEALS.map((m) => (
                 <label key={m} className="flex items-center gap-2 text-sm">
                   <Checkbox
@@ -520,7 +508,7 @@ function EditPlanDialog({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <AdminDialogContent className="sm:max-w-lg w-[95vw] rounded-2xl">
+      <AdminDialogContent aria-describedby={undefined} className="sm:max-w-lg w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Edit {plan.label}</DialogTitle>
         </DialogHeader>
@@ -529,7 +517,7 @@ function EditPlanDialog({
             <Label htmlFor="edit-plan-label">Label</Label>
             <Input id="edit-plan-label" value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 items-end gap-4">
             <div className="space-y-2">
               <Label htmlFor="edit-plan-price-for-duration">Price for duration (₹)</Label>
               <Input
@@ -552,9 +540,9 @@ function EditPlanDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Diet Type</Label>
+            <Label htmlFor="edit-plan-diet">Diet Type</Label>
             <Select value={dietType} onValueChange={(v) => setDietType(v as typeof dietType)}>
-              <SelectTrigger>
+              <SelectTrigger id="edit-plan-diet">
                 <SelectValue placeholder="Select Diet Type" />
               </SelectTrigger>
               <SelectContent>
@@ -566,7 +554,7 @@ function EditPlanDialog({
           </div>
           <div className="space-y-2">
             <Label>Included Meals</Label>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
               {MEALS.map((m) => (
                 <label key={m} className="flex items-center gap-2 text-sm">
                   <Checkbox

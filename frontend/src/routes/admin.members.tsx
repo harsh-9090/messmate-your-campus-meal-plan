@@ -1,3 +1,4 @@
+import { accountPasswordError, passwordHint } from "@/components/admin/password";
 import { AdminDialogContent } from "@/components/admin/AdminDialog";
 import {
   RecordSearch,
@@ -58,13 +59,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { PlanBadge, PlanIcons } from "@/components/messmate/PlanBadge";
-import {
-  todayISO,
-  daysRemaining,
-  formatDate,
-  formatINR,
-  addDaysISO,
-} from "@/lib/messmate/dateHelpers";
+import { todayISO, daysRemaining, formatDate, addDaysISO } from "@/lib/messmate/dateHelpers";
 import { MEALS } from "@/lib/messmate/constants";
 import type { Meal, Member, Plan } from "@/lib/messmate/types";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -297,13 +292,6 @@ function MembersPage() {
     }
   };
 
-  const renewM = useMutation({
-    mutationFn: (id: string) => membersApi.renew(id, {}),
-    onSuccess: () => {
-      toast.success("Plan renewed");
-      invalidate();
-    },
-  });
   const deleteM = useMutation({
     mutationFn: (id: string) => membersApi.remove(id),
     onSuccess: () => {
@@ -527,13 +515,26 @@ function MembersPage() {
             </div>
           </div>
         </div>
+        {status === "pending" && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            disabled={membersQ.isFetching}
+            onClick={() => void membersQ.refetch()}
+          >
+            <RefreshCw aria-hidden="true" />
+            {membersQ.isFetching ? "Refreshing…" : "Refresh registrations"}
+          </Button>
+        )}
       </Card>
 
       {/* Floating Sticky Bulk Actions Bar */}
       {selectedIds.size > 0 && (
         <div className="module-sticky sticky z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-card/95 backdrop-blur-md p-4 shadow-lg animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-600 text-xs font-bold text-white shadow-sm">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-warning text-xs font-bold text-warning-foreground shadow-sm">
               {selectedIds.size}
             </span>
             <div>
@@ -545,7 +546,7 @@ function MembersPage() {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
             <Button
               variant="outline"
               size="sm"
@@ -556,7 +557,7 @@ function MembersPage() {
             </Button>
             <Button
               size="sm"
-              className="h-9 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm flex-1 sm:flex-initial"
+              className="h-9 bg-warning hover:bg-warning/90 text-warning-foreground font-semibold text-xs shadow-sm flex-1 sm:flex-initial"
               onClick={() => {
                 setBulkLeaveReason("");
                 setBulkLeavingOpen(true);
@@ -595,9 +596,7 @@ function MembersPage() {
                     </label>
                   </div>
                   {selectedIds.size > 0 && (
-                    <span className="font-semibold text-amber-600 dark:text-amber-400">
-                      {selectedIds.size} selected
-                    </span>
+                    <span className="font-semibold text-warning">{selectedIds.size} selected</span>
                   )}
                 </div>
               )}
@@ -609,9 +608,6 @@ function MembersPage() {
                   ? daysRemaining(m.subscription.startDate)
                   : 0;
                 const startsInFuture = startsIn > 0;
-                const planDietType = plans.find(
-                  (p) => p.planId === m.subscription.planId,
-                )?.dietType;
                 return (
                   <div
                     key={m.memberId}
@@ -738,7 +734,7 @@ function MembersPage() {
                             !startsInFuture &&
                             left > 3 &&
                             "text-muted-foreground",
-                          !m.isLeft && startsInFuture && "text-blue-500",
+                          !m.isLeft && startsInFuture && "text-[var(--admin-info)]",
                         )}
                       >
                         {m.isLeft
@@ -933,7 +929,7 @@ function MembersPage() {
                             left <= 3 &&
                             (m.subscription.endDate || m.createdAt) &&
                             "text-warning font-semibold",
-                          !m.isLeft && startsInFuture && "text-blue-500 font-semibold",
+                          !m.isLeft && startsInFuture && "text-[var(--admin-info)] font-semibold",
                         )}
                       >
                         {m.isLeft ? (
@@ -1077,7 +1073,7 @@ function MembersPage() {
       >
         <AdminDialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-500">
+            <DialogTitle className="flex items-center gap-2 text-warning">
               <UserX className="h-5 w-5" />
               Mark Member as Left Mess
             </DialogTitle>
@@ -1139,7 +1135,7 @@ function MembersPage() {
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 hover:bg-amber-700 text-white"
+              className="bg-warning hover:bg-warning/90 text-warning-foreground"
               onClick={() => {
                 if (leavingMember) {
                   markLeftM.mutate({ id: leavingMember.memberId, reason: leaveReason });
@@ -1162,7 +1158,7 @@ function MembersPage() {
       <Dialog open={bulkLeavingOpen} onOpenChange={(open) => !open && setBulkLeavingOpen(false)}>
         <AdminDialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-500">
+            <DialogTitle className="flex items-center gap-2 text-warning">
               <UserX className="h-5 w-5" />
               Mark {selectedIds.size} Expired Member{selectedIds.size > 1 ? "s" : ""} as Left Mess
             </DialogTitle>
@@ -1203,13 +1199,26 @@ function MembersPage() {
               </div>
             )}
 
+            {selectedIds.size > selectedMemberList.length && (
+              <p className="text-sm text-warning">
+                This action also includes {selectedIds.size - selectedMemberList.length} selected
+                outside this page. Their balances are excluded from this page’s dues summary.
+              </p>
+            )}
             {/* List preview of selected students */}
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Selected members ({selectedIds.size})</Label>
-              <div className="max-h-28 overflow-y-auto rounded-lg border bg-muted/20 p-2 flex flex-wrap gap-1.5 text-xs">
+              <div
+                role="region"
+                aria-label="Selected members"
+                tabIndex={0}
+                className="max-h-28 overflow-y-auto rounded-lg border bg-muted/20 p-2 flex flex-wrap gap-1.5 text-xs"
+              >
                 {Array.from(selectedIds).map((id) => (
                   <Badge key={id} variant="secondary" className="text-[11px] font-normal py-0.5">
-                    {selectedMemberList.find((member) => member.memberId === id)?.name} ({id})
+                    {selectedMemberList.find((member) => member.memberId === id)?.name ??
+                      "Other page"}{" "}
+                    ({id})
                   </Badge>
                 ))}
               </div>
@@ -1232,7 +1241,7 @@ function MembersPage() {
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 hover:bg-amber-700 text-white"
+              className="bg-warning hover:bg-warning/90 text-warning-foreground"
               onClick={() => {
                 bulkMarkLeftM.mutate({
                   ids: Array.from(selectedIds),
@@ -1293,7 +1302,7 @@ function AddMemberDialog({
   const [mobile, setMobile] = useState("");
   const [college, setCollege] = useState("");
   const [dob, setDob] = useState("");
-  const [password, setPassword] = useState("pass123");
+  const [password, setPassword] = useState("");
   const [planId, setPlanId] = useState(plans[0]?.planId ?? "");
   const [meals, setMeals] = useState<Meal[]>(plans[0]?.meals ?? ["Breakfast", "Lunch", "Dinner"]);
   const [startDate, setStartDate] = useState(todayISO());
@@ -1314,10 +1323,11 @@ function AddMemberDialog({
       setAmountPaid("");
       setPaymentMethod("Cash");
       setStartDate(todayISO());
-      setPassword("pass123");
+      setPassword("");
     }
   }, [open]);
 
+  const passwordError = accountPasswordError(password);
   const selectedPlan = plans.find((x) => x.planId === planId);
   const price = selectedPlan?.pricePerMonth ?? 0;
   const amountPaidNum = parseInt(amountPaid) || 0;
@@ -1381,6 +1391,10 @@ function AddMemberDialog({
     }
     if (step === 1 && mobile && mobile.length !== 10) {
       document.getElementById("members-mobile")?.focus();
+      return;
+    }
+    if (step === 1 && passwordError) {
+      document.getElementById("members-initial-password")?.focus();
       return;
     }
     if (step === 2 && !planId) {
@@ -1476,12 +1490,24 @@ function AddMemberDialog({
                 />
               </div>
               <div>
-                <Label htmlFor="members-initial-password">Initial Password</Label>
-                <Input
+                <TextField
+                  label="Initial password"
                   id="members-initial-password"
+                  required
+                  type="password"
+                  autoComplete="new-password"
+                  aria-describedby={
+                    attemptedNext && passwordError ? undefined : "initial-password-hint"
+                  }
+                  error={attemptedNext ? passwordError : undefined}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
+                {!(attemptedNext && passwordError) && (
+                  <p className="mt-1 text-xs text-muted-foreground" id="initial-password-hint">
+                    {passwordHint}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -1499,7 +1525,7 @@ function AddMemberDialog({
                     aria-invalid={(attemptedNext && !planId) || undefined}
                     aria-describedby={attemptedNext && !planId ? "add-plan-error" : undefined}
                   >
-                    <SelectValue />
+                    <SelectValue placeholder="Choose a plan" />
                   </SelectTrigger>
                   <SelectContent>
                     {plans.map((p) => (
@@ -1512,7 +1538,7 @@ function AddMemberDialog({
                                 ? "text-destructive bg-destructive/10 border-destructive/20"
                                 : p.dietType === "Both"
                                   ? "text-muted-foreground bg-muted border-border/50"
-                                  : "text-green-600 bg-green-500/10 border-green-600/20"
+                                  : "text-success bg-success/10 border-success/20"
                             }`}
                           >
                             {p.dietType || "Veg"}
@@ -1625,7 +1651,7 @@ function AddMemberDialog({
               <Button
                 onClick={() => createM.mutate()}
                 disabled={createM.isPending || !name || !email || !planId}
-                className="w-32 bg-green-600 hover:bg-green-700 text-white"
+                className="w-32 bg-primary text-primary-foreground"
               >
                 {createM.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Create Member
@@ -1688,7 +1714,12 @@ function EditMemberDialog({
         dob,
         otp: emailChanged ? otp : undefined,
       });
-      await membersApi.changePlan(member.memberId, { planId, meals, startDate });
+      try {
+        await membersApi.changePlan(member.memberId, { planId, meals, startDate });
+      } catch {
+        onSaved();
+        throw new Error("Profile saved. Reopen the member to check the plan before retrying.");
+      }
     },
     onSuccess: () => {
       toast.success("Member updated");
@@ -1715,7 +1746,7 @@ function EditMemberDialog({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <AdminDialogContent className="max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent aria-describedby={undefined} className="max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle>Edit {member.name}</DialogTitle>
         </DialogHeader>
@@ -1795,7 +1826,7 @@ function EditMemberDialog({
                                 ? "text-destructive bg-destructive/10 border-destructive/20"
                                 : p.dietType === "Both"
                                   ? "text-muted-foreground bg-muted border-border/50"
-                                  : "text-green-600 bg-green-500/10 border-green-600/20"
+                                  : "text-success bg-success/10 border-success/20"
                             }`}
                           >
                             {p.dietType || "Veg"}
@@ -1888,7 +1919,7 @@ function EditMemberDialog({
                         No subscription history found.
                       </div>
                     ) : (
-                      historyQ.data?.map((sub, i) => (
+                      historyQ.data?.map((sub) => (
                         <div
                           key={sub.id}
                           className="relative pl-6 pb-4 border-l border-border/40 last:border-l-0 last:pb-0"
@@ -1957,11 +1988,11 @@ function EditMemberDialog({
             <DialogTitle>Verify Email Change</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4 text-center">
-            <p className="text-sm text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               A 6-digit verification code was sent to{" "}
               <span className="font-bold text-foreground">{email}</span>. Please enter it below to
               confirm this change.
-            </p>
+            </DialogDescription>
             <div className="flex justify-center">
               <Input
                 type="text"

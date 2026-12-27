@@ -21,13 +21,9 @@ import {
   Ticket,
   CheckCircle,
   Loader2,
-  Calendar,
-  User,
   IndianRupee,
-  AlertCircle,
   Clock,
   ArrowUpRight,
-  Mail,
   Check,
   Eye,
   MessageCircle,
@@ -138,11 +134,11 @@ function AdminGuestPassesPage() {
             <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Awaiting Payment
             </div>
-            <div className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 mt-1">
+            <div className="text-2xl font-extrabold text-foreground mt-1">
               {pendingQ.data ? totalPendingCount : "—"}
             </div>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-warning flex items-center justify-center">
             <Clock className="h-6 w-6" />
           </div>
         </Card>
@@ -152,11 +148,11 @@ function AdminGuestPassesPage() {
             <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Active and used pass value
             </div>
-            <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
+            <div className="text-2xl font-extrabold text-success mt-1">
               {allQ.data ? formatINR(totalRevenue) : "—"}
             </div>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-success flex items-center justify-center">
             <IndianRupee className="h-6 w-6" />
           </div>
         </Card>
@@ -178,7 +174,7 @@ function AdminGuestPassesPage() {
 
       <Tabs defaultValue="pending" className="w-full">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-b pb-4">
-          <TabsList className="bg-slate-100 dark:bg-slate-900 border grid grid-cols-2 w-full sm:w-auto h-auto p-1 rounded-xl">
+          <TabsList className="bg-muted border grid grid-cols-2 w-full sm:w-auto h-auto p-1 rounded-xl">
             <TabsTrigger value="pending" className="font-semibold py-2 px-3 text-xs sm:text-sm">
               Pending ({pendingQ.data ? totalPendingCount : "—"})
             </TabsTrigger>
@@ -207,7 +203,7 @@ function AdminGuestPassesPage() {
             <Card className="hidden md:block overflow-hidden border border-slate-200/80 dark:border-slate-800 rounded-2xl">
               <Table regionLabel="Pending guest passes">
                 <TableHeader>
-                  <TableRow className="bg-slate-50/50 dark:bg-slate-950/20">
+                  <TableRow className="bg-muted">
                     <TableHead>Host Member</TableHead>
                     <TableHead>Guest Name</TableHead>
                     <TableHead>Date & Meal</TableHead>
@@ -232,7 +228,7 @@ function AdminGuestPassesPage() {
                       <TableRow key={gp.id}>
                         <TableCell>
                           <div className="flex flex-col">
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
+                            <span className="font-bold text-foreground">
                               {gp.host_name || "Unknown"}
                             </span>
                             <span className="text-[10px] text-muted-foreground font-semibold">
@@ -240,7 +236,7 @@ function AdminGuestPassesPage() {
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="font-semibold text-slate-700 dark:text-slate-300">
+                        <TableCell className="font-semibold text-foreground">
                           {gp.guest_name}
                         </TableCell>
                         <TableCell>
@@ -253,7 +249,7 @@ function AdminGuestPassesPage() {
                             </Badge>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-extrabold text-amber-600">
+                        <TableCell className="text-right font-extrabold text-warning">
                           {formatINR(gp.price)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -297,15 +293,13 @@ function AdminGuestPassesPage() {
                   >
                     <div className="flex justify-between items-start">
                       <div className="space-y-1">
-                        <div className="font-bold text-slate-800 dark:text-slate-200">
-                          {gp.host_name || "Unknown"}
-                        </div>
+                        <div className="font-bold text-foreground">{gp.host_name || "Unknown"}</div>
                         <div className="text-[10px] text-muted-foreground font-semibold">
                           ID: {gp.member_id || "N/A"} · {gp.host_mobile || "N/A"}
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-extrabold text-amber-600 text-sm">
+                        <div className="font-extrabold text-warning text-sm">
                           {formatINR(gp.price)}
                         </div>
                         <span className="text-[10px] text-muted-foreground font-semibold">
@@ -319,7 +313,7 @@ function AdminGuestPassesPage() {
                         <span className="text-[10px] text-muted-foreground font-semibold mr-1">
                           Guest:
                         </span>
-                        <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                        <span className="font-semibold text-foreground text-xs">
                           {gp.guest_name}
                         </span>
                       </div>
@@ -364,7 +358,7 @@ function AdminGuestPassesPage() {
             <Card className="hidden md:block overflow-hidden border border-slate-200/80 dark:border-slate-800 rounded-2xl">
               <Table regionLabel="Guest pass history">
                 <TableHeader>
-                  <TableRow className="bg-slate-50/50 dark:bg-slate-950/20">
+                  <TableRow className="bg-muted">
                     <TableHead>Host Member</TableHead>
                     <TableHead>Guest Name</TableHead>
                     <TableHead>Date & Meal</TableHead>
@@ -390,7 +384,7 @@ function AdminGuestPassesPage() {
                       <TableRow key={gp.id}>
                         <TableCell>
                           <div className="flex flex-col">
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
+                            <span className="font-bold text-foreground">
                               {gp.host_name || "Unknown"}
                             </span>
                             {gp.member_id ? (
@@ -398,13 +392,13 @@ function AdminGuestPassesPage() {
                                 ID: {gp.member_id}
                               </span>
                             ) : (
-                              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                              <span className="text-[10px] text-success font-bold">
                                 Walk-in Ticket
                               </span>
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="font-semibold text-slate-700 dark:text-slate-300">
+                        <TableCell className="font-semibold text-foreground">
                           {gp.guest_name}
                         </TableCell>
                         <TableCell>
@@ -420,7 +414,7 @@ function AdminGuestPassesPage() {
                         <TableCell>
                           <GuestPassStatus status={gp.status} />
                         </TableCell>
-                        <TableCell className="text-right font-extrabold text-slate-700 dark:text-slate-300">
+                        <TableCell className="text-right font-extrabold text-foreground">
                           {formatINR(gp.price)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -437,7 +431,7 @@ function AdminGuestPassesPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="rounded-xl h-8 px-2 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                              className="rounded-xl h-8 px-2 text-destructive hover:text-destructive hover:bg-destructive/10"
                               aria-label={`Delete pass for ${gp.guest_name}`}
                               onClick={() => setDeleting(gp)}
                               disabled={deleteM.isPending}
@@ -476,7 +470,7 @@ function AdminGuestPassesPage() {
                   >
                     <div className="flex justify-between items-start">
                       <div className="space-y-1">
-                        <div className="font-bold text-slate-800 dark:text-slate-200 text-sm leading-tight">
+                        <div className="font-bold text-foreground text-sm leading-tight">
                           {gp.host_name || "Unknown"}
                         </div>
                         {gp.member_id ? (
@@ -484,7 +478,7 @@ function AdminGuestPassesPage() {
                             ID: {gp.member_id}
                           </span>
                         ) : (
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded">
+                          <span className="text-[10px] text-success font-bold bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded">
                             Walk-in Ticket
                           </span>
                         )}
@@ -497,7 +491,7 @@ function AdminGuestPassesPage() {
                         <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider block">
                           Guest Name
                         </span>
-                        <span className="font-bold text-slate-700 dark:text-slate-300 text-[11px]">
+                        <span className="font-bold text-foreground text-[11px]">
                           {gp.guest_name}
                         </span>
                       </div>
@@ -521,7 +515,7 @@ function AdminGuestPassesPage() {
                         <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider block">
                           Amount
                         </span>
-                        <span className="font-extrabold text-slate-700 dark:text-slate-300 text-xs">
+                        <span className="font-extrabold text-foreground text-xs">
                           {formatINR(gp.price)}
                         </span>
                       </div>
@@ -540,7 +534,7 @@ function AdminGuestPassesPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="rounded-xl h-9 px-3 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 shadow-sm"
+                        className="rounded-xl h-9 px-3 text-destructive hover:text-destructive hover:bg-destructive/10 border-rose-200 dark:border-rose-900/50 shadow-sm"
                         aria-label={`Delete pass for ${gp.guest_name}`}
                         onClick={() => setDeleting(gp)}
                         disabled={deleteM.isPending}
@@ -652,7 +646,7 @@ function WalkInPassDialog({ open, onOpenChange }: WalkInPassDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <AdminDialogContent className="sm:max-w-md w-[95vw] rounded-2xl">
+      <AdminDialogContent aria-describedby={undefined} className="sm:max-w-md w-[95vw] rounded-2xl">
         <DialogHeader>
           <DialogTitle className="font-display text-xl font-bold flex items-center gap-2">
             <Ticket className="h-5 w-5 text-primary" />
@@ -681,7 +675,7 @@ function WalkInPassDialog({ open, onOpenChange }: WalkInPassDialogProps) {
                 meal: guestMeal,
               });
             }}
-            className="space-y-4 py-2"
+            className="min-w-0 space-y-4 py-2"
           >
             <div className="space-y-1.5">
               <Label
@@ -786,7 +780,7 @@ function WalkInPassDialog({ open, onOpenChange }: WalkInPassDialogProps) {
             <DialogFooter className="pt-2">
               <Button
                 type="submit"
-                className="w-full h-10 rounded-xl font-bold shadow-sm"
+                className="w-full h-auto min-h-11 whitespace-normal px-2 rounded-xl font-bold shadow-sm"
                 disabled={walkInM.isPending}
               >
                 {walkInM.isPending ? (
@@ -800,18 +794,16 @@ function WalkInPassDialog({ open, onOpenChange }: WalkInPassDialogProps) {
           </form>
         ) : (
           <div className="text-center space-y-5 py-4">
-            <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 flex items-center justify-center">
+            <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/30 text-success flex items-center justify-center">
               <Check className="h-6 w-6" />
             </div>
 
             <div className="space-y-1">
-              <h3 className="font-bold text-slate-800 dark:text-slate-200">
-                Active Walk-in Ticket
-              </h3>
+              <h3 className="font-bold text-foreground">Active Walk-in Ticket</h3>
               {guestEmail && (
                 <p className="text-xs text-muted-foreground">
                   Email with instructions sent to{" "}
-                  <strong className="text-slate-700 dark:text-slate-300">{guestEmail}</strong>
+                  <strong className="text-foreground">{guestEmail}</strong>
                 </p>
               )}
             </div>
@@ -831,27 +823,23 @@ function WalkInPassDialog({ open, onOpenChange }: WalkInPassDialogProps) {
             <div className="bg-muted/40 rounded-xl p-3 text-left space-y-1.5 border border-border/40 text-xs">
               <div className="flex justify-between">
                 <span className="text-muted-foreground font-semibold">Guest Name:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
-                  {createdPass.guest_name}
-                </span>
+                <span className="font-bold text-foreground">{createdPass.guest_name}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground font-semibold">Meal & Date:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+                <span className="font-bold text-foreground">
                   {createdPass.meal} ({createdPass.date})
                 </span>
               </div>
               <div className="flex justify-between border-t pt-1.5 mt-1">
                 <span className="text-muted-foreground font-semibold">Amount Paid:</span>
-                <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                  ₹{createdPass.price}
-                </span>
+                <span className="font-extrabold text-success">₹{createdPass.price}</span>
               </div>
             </div>
 
             {createdPass.guest_mobile && (
               <Button
-                className="w-full h-10 rounded-xl font-bold shadow-sm bg-[#25D366] hover:bg-[#128C7E] text-white"
+                className="w-full h-10 rounded-xl font-bold shadow-sm bg-primary text-primary-foreground"
                 onClick={() => {
                   const message = `Here is your Mom's Kitchen walk-in ticket for ${createdPass.meal} on ${createdPass.date}.\n\nShow this QR code at the counter: https://momskitchenalandi.com/pass/${createdPass.qr_token}`;
                   const encodedMsg = encodeURIComponent(message);
@@ -906,7 +894,7 @@ function ViewPassDialog({ pass, onOpenChange }: ViewPassDialogProps) {
       <DetailDrawer>
         {pass && (
           <div className="text-center space-y-5 py-4">
-            <div className="mx-auto w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center">
+            <div className="mx-auto w-12 h-12 rounded-full bg-muted text-muted-foreground flex items-center justify-center">
               <Ticket className="h-6 w-6" />
             </div>
 
@@ -927,19 +915,15 @@ function ViewPassDialog({ pass, onOpenChange }: ViewPassDialogProps) {
             <div className="bg-muted/40 rounded-xl p-3 text-left space-y-1.5 border border-border/40 text-xs">
               <div className="flex justify-between">
                 <span className="text-muted-foreground font-semibold">Guest Name:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
-                  {pass.guest_name}
-                </span>
+                <span className="font-bold text-foreground">{pass.guest_name}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground font-semibold">Host / Issuer:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
-                  {pass.host_name || "Unknown"}
-                </span>
+                <span className="font-bold text-foreground">{pass.host_name || "Unknown"}</span>
               </div>
               <div className="flex justify-between border-t pt-1.5 mt-1">
                 <span className="text-muted-foreground font-semibold">Meal & Date:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+                <span className="font-bold text-foreground">
                   {pass.meal} ({pass.date})
                 </span>
               </div>
@@ -947,7 +931,7 @@ function ViewPassDialog({ pass, onOpenChange }: ViewPassDialogProps) {
 
             {pass.guest_mobile && pass.status === "active" && (
               <Button
-                className="w-full h-10 rounded-xl font-bold shadow-sm bg-[#25D366] hover:bg-[#128C7E] text-white"
+                className="w-full h-10 rounded-xl font-bold shadow-sm bg-primary text-primary-foreground"
                 onClick={() => {
                   const message = `Here is your Mom's Kitchen walk-in ticket for ${pass.meal} on ${pass.date}.\n\nShow this QR code at the counter: https://momskitchenalandi.com/pass/${pass.qr_token}`;
                   const encodedMsg = encodeURIComponent(message);

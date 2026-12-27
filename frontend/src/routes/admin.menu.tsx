@@ -42,7 +42,14 @@ function MenuPlannerPage() {
   React.useEffect(() => {
     const track = strip.current;
     const day = track?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (track && day) track.scrollLeft = day.offsetLeft - (track.clientWidth - day.offsetWidth) / 2;
+    if (!track || !day) return;
+    const centerDay = () => {
+      track.scrollLeft = day.offsetLeft - (track.clientWidth - day.offsetWidth) / 2;
+    };
+    centerDay();
+    const observer = new ResizeObserver(centerDay);
+    observer.observe(track);
+    return () => observer.disconnect();
   }, [selectedDate]);
 
   // Tag inputs state for each panel (key is meal_dietType)
@@ -274,7 +281,7 @@ function MenuPlannerPage() {
                     <span
                       className={cn(
                         "absolute bottom-1.5 h-1.5 w-1.5 rounded-full",
-                        isActive ? "bg-primary-foreground" : "bg-primary",
+                        isActive ? "bg-primary-foreground" : "bg-primary dark:bg-success",
                       )}
                     />
                   )}
@@ -340,7 +347,7 @@ function MenuPlannerPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                      className="size-10 shrink-0 text-destructive hover:bg-destructive/10"
                       onClick={() => setDeleteTarget(dbMenu)}
                       aria-label={`Delete ${meal} ${dietType} menu`}
                     >
@@ -362,7 +369,7 @@ function MenuPlannerPage() {
                     <div className="flex gap-2">
                       <Input
                         id={`items-${key}`}
-                        placeholder="Type dish & hit Enter or Add…"
+                        placeholder="Add a dish…"
                         value={tagInputs[key] || ""}
                         onChange={(e) =>
                           setTagInputs((prev) => ({ ...prev, [key]: e.target.value }))
@@ -377,6 +384,7 @@ function MenuPlannerPage() {
                       <Button
                         size="icon"
                         variant="secondary"
+                        className="size-10 shrink-0"
                         aria-label={`Add dish to ${dietType} ${meal}`}
                         onClick={() => handleAddTag(key)}
                       >
@@ -395,13 +403,13 @@ function MenuPlannerPage() {
                           <Badge
                             key={item}
                             variant="secondary"
-                            className="pl-2.5 pr-1 py-1 rounded-full text-xs font-medium border border-border flex items-center gap-1 group bg-background/50 hover:bg-background transition-all duration-150"
+                            className="pl-3 pr-0 max-w-full [overflow-wrap:anywhere] rounded-full text-xs font-medium border border-border flex items-center gap-1 group bg-background/50 hover:bg-background transition-all duration-150"
                           >
                             {item}
                             <button
                               aria-label={`Remove ${item}`}
                               onClick={() => handleRemoveTag(key, item)}
-                              className="text-muted-foreground group-hover:text-destructive rounded-full p-0.5 hover:bg-muted transition-all duration-150"
+                              className="text-muted-foreground group-hover:text-destructive rounded-full grid size-10 shrink-0 place-items-center hover:bg-muted transition-all duration-150"
                             >
                               <X className="h-3 w-3" />
                             </button>

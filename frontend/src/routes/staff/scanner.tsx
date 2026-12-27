@@ -21,7 +21,6 @@ import {
   Camera,
   CameraOff,
   LogOut,
-  UtensilsCrossed,
   ScanLine,
   CheckCircle2,
   XCircle,
@@ -54,12 +53,30 @@ export const Route = createFileRoute("/staff/scanner")({
   component: ScannerPage,
 });
 
+const shiftLogLimit = 12;
+
 function ScannerPage() {
-  useSSE({ notifyMembers: false });
   const authUser = useAuth((s) => s.user);
   const _hasHydrated = useAuth((s) => s._hasHydrated);
-  const logout = useAuth((s) => s.logout);
   const navigate = useNavigate();
+  const permitted = authUser?.role === "staff" || authUser?.role === "admin";
+
+  useEffect(() => {
+    if (_hasHydrated && !permitted) void navigate({ to: "/login" });
+  }, [_hasHydrated, permitted, navigate]);
+
+  // Mount the camera, event stream and offline sync only after resolving access.
+  if (!_hasHydrated || !permitted) return null;
+  return <ScannerWorkspace authUser={authUser} />;
+}
+
+function ScannerWorkspace({
+  authUser,
+}: {
+  authUser: NonNullable<ReturnType<typeof useAuth.getState>["user"]>;
+}) {
+  useSSE({ notifyMembers: false });
+  const logout = useAuth((s) => s.logout);
   const qc = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<"scan" | "shift">("scan");
@@ -83,8 +100,8 @@ function ScannerPage() {
   const [isSearching, setIsSearching] = useState(false);
 
   const logsQ = useQuery({
-    queryKey: ["scanner-logs", authUser?.id],
-    queryFn: () => scanApi.logs({ date: todayISO(), limit: 12 }),
+    queryKey: ["scanner-logs", authUser.id],
+    queryFn: () => scanApi.logs({ date: todayISO(), limit: shiftLogLimit }),
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
@@ -264,14 +281,6 @@ function ScannerPage() {
     if (t) scanM.mutate(t);
   }, [scanM]);
 
-  useEffect(() => {
-    if (!_hasHydrated) return;
-    if (!authUser || (authUser.role !== "staff" && authUser.role !== "admin"))
-      navigate({ to: "/login" });
-  }, [_hasHydrated, authUser, navigate]);
-
-  if (!_hasHydrated || !authUser) return null;
-
   if (windowsQ.isLoading) {
     return <GhostLoader size="fullscreen" />;
   }
@@ -311,13 +320,13 @@ function ScannerPage() {
                 variant="outline"
                 className="border-success/40 bg-success/10 text-success font-bold"
               >
-                <CheckCircle2 className="mr-1 h-3 w-3" /> {allowedCount}
+                <CheckCircle2 className="mr-1 h-3 w-3" /> {logsQ.data ? allowedCount : "—"}
               </Badge>
               <Badge
                 variant="outline"
                 className="border-destructive/40 bg-destructive/10 text-destructive font-bold"
               >
-                <XCircle className="mr-1 h-3 w-3" /> {deniedCount}
+                <XCircle className="mr-1 h-3 w-3" /> {logsQ.data ? deniedCount : "—"}
               </Badge>
               <ThemeToggle />
               <Button
@@ -376,7 +385,7 @@ function ScannerPage() {
       {/* Tactile Mobile Tab Selector (Hidden on md and up) */}
       <div
         className={cn(
-          "md:hidden flex border-b bg-background sticky z-10 p-1 bg-slate-50 dark:bg-slate-900 border-b",
+          "md:hidden flex border-b sticky z-10 p-1 bg-muted",
           authUser.role === "admin" ? "top-[var(--admin-toolbar-height)]" : "top-[61px]",
         )}
       >
@@ -420,7 +429,7 @@ function ScannerPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="cursor-pointer text-[10px] h-7 px-2"
+                  className="cursor-pointer size-10 p-0"
                   disabled={isSyncing || !isOnline}
                   onClick={handleManualSync}
                   title="Force Sync Database"
@@ -525,7 +534,7 @@ function ScannerPage() {
 
             <form onSubmit={handleLookup} className="flex gap-2">
               <Input
-                placeholder="Enter Student ID (e.g. MK001) or Mobile..."
+                placeholder="Student ID or mobile"
                 value={searchVal}
                 onChange={(e) => setSearchVal(e.target.value)}
                 disabled={isSearching || manualScanM.isPending}
@@ -631,20 +640,26 @@ function ScannerPage() {
                     : "bg-muted text-muted-foreground font-semibold"
                 }
               >
-                {activeFromTime === meal ? "Window OPEN" : "Window CLOSED"}
+                {!windowForMeal
+                  ? "Window unavailable"
+                  : activeFromTime === meal
+                    ? "Window OPEN"
+                    : "Window CLOSED"}
               </Badge>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <ModuleRead query={windowsQ} label="Meal windows" />
+            <div className="grid grid-cols-3 gap-1">
               {MEALS.map((m) => {
                 const w = windows.find((x) => x.meal === m);
                 return (
                   <button
                     key={m}
+                    aria-pressed={meal === m}
                     onClick={() => setMeal(m)}
                     className={cn(
-                      "rounded-lg border p-2.5 text-left transition-all cursor-pointer",
+                      "rounded-lg border px-0.5 py-2.5 text-center transition-colors cursor-pointer",
                       meal === m
-                        ? "border-primary bg-primary/5 shadow-glow"
+                        ? "border-ring bg-secondary text-secondary-foreground"
                         : "border-border hover:border-primary/40",
                     )}
                   >
@@ -676,12 +691,21 @@ function ScannerPage() {
               <History className="h-4 w-4 text-muted-foreground" />
               <div className="font-display text-base font-bold">Today's Shift Logs</div>
             </div>
-            {todayLogs.length === 0 ? (
+            {!logsQ.data ? (
+              authUser.role === "staff" ? (
+                <ModuleRead query={logsQ} label="Shift logs" />
+              ) : null
+            ) : todayLogs.length === 0 ? (
               <p className="py-8 text-center text-xs text-muted-foreground">
                 No scans recorded today.
               </p>
             ) : (
-              <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+              <div
+                className="space-y-2 max-h-[300px] overflow-y-auto pr-1"
+                role="region"
+                aria-label="Today’s shift logs"
+                tabIndex={0}
+              >
                 {todayLogs.map((l) => (
                   <div
                     key={l.id}
@@ -731,12 +755,12 @@ function ScannerPage() {
       <AdminShell>
         <ModulePage
           title="QR Scanner"
-          description="Validate dining access and review this shift’s checks."
+          description={`Validate dining access. Counts cover today’s latest ${shiftLogLimit} checks.`}
           actions={
             <ModuleRead query={logsQ} label="Shift totals">
               <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary">Allowed today · {allowedCount}</Badge>
-                <Badge variant="outline">Denied today · {deniedCount}</Badge>
+                <Badge variant="secondary">Allowed · {allowedCount}</Badge>
+                <Badge variant="outline">Denied · {deniedCount}</Badge>
               </div>
             </ModuleRead>
           }

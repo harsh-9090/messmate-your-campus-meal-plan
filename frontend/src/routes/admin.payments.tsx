@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { IndianRupee, Trash2, Calendar, User, CreditCard, Loader2 } from "lucide-react";
+import { Trash2, Calendar, CreditCard, Loader2 } from "lucide-react";
 import { formatINR, formatTimestamp } from "@/lib/messmate/dateHelpers";
 import { toast } from "sonner";
 import { useState } from "react";

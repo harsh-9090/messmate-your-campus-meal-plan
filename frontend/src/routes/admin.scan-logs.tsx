@@ -102,7 +102,7 @@ function ScanLogsPage() {
       title="Scan Logs"
       description="Review the latest 500 dining checks for the selected dates."
       actions={
-        <div className="flex border p-1 bg-slate-50 dark:bg-slate-900 rounded-lg w-full sm:w-auto max-w-sm shrink-0 overflow-hidden">
+        <div className="flex border p-1 bg-muted rounded-lg w-full sm:w-auto max-w-sm shrink-0 overflow-hidden">
           <button
             aria-pressed={activeTab === "feed"}
             onClick={() => setActiveTab("feed")}
@@ -224,7 +224,7 @@ function ScanLogsPage() {
                             >
                               <div className="flex items-start justify-between gap-3">
                                 <div>
-                                  <span className="text-[9px] uppercase font-extrabold tracking-wider text-muted-foreground/80">
+                                  <span className="text-[9px] uppercase font-extrabold tracking-wider text-muted-foreground">
                                     Reason Code
                                   </span>
                                   <h4 className="font-bold text-sm text-foreground mt-0.5 capitalize">
@@ -269,7 +269,7 @@ function ScanLogsPage() {
             <RecordSearch
               className="w-full sm:w-64"
               label="Search member name or ID"
-              placeholder="Search member name or ID…"
+              placeholder="Search name or ID…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -398,9 +398,7 @@ function ScanLogsPage() {
                       <div className="text-[10px] text-muted-foreground">{l.memberId}</div>
                     </div>
                     <div className="text-right">
-                      <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        {l.meal}
-                      </div>
+                      <div className="text-xs font-bold text-foreground">{l.meal}</div>
                     </div>
                   </div>
                   {l.status === "denied" && (

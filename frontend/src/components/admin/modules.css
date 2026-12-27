@@ -4,7 +4,7 @@
   gap: clamp(1rem, 2vw, 1.65rem);
   padding: var(--admin-gutter);
   --module-series-1: #39734d;
-  --module-series-2: #a66518;
+  --module-series-2: #8e5512;
   --module-series-3: #467384;
   --module-series-4: #8d6279;
   --module-series-5: #697049;
@@ -108,6 +108,7 @@
 }
 .admin-module summary {
   cursor: pointer;
+  padding-block: 0.5rem;
   font-weight: 600;
 }
 .admin-module .module-data {
@@ -135,10 +136,6 @@
   .admin-module .module-filter > * {
     width: 100%;
   }
-  .admin-module
-    :is(button:not([role="checkbox"]), [role="combobox"], input:not([type="checkbox"])) {
-    min-height: 2.5rem;
-  }
 }
 .module-metrics {
   display: grid;
@@ -147,6 +144,12 @@
 }
 .module-metrics > div {
   box-shadow: none;
+}
+/* Keep four totals in balanced rows beside the compact or expanded sidebar. */
+@media (min-width: 30rem) and (max-width: 69.999rem) {
+  .module-metrics:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .admin-module .font-display.truncate {
   white-space: normal;
@@ -213,7 +216,7 @@ body:has(.admin-module) .plan-diet {
   font-weight: 600;
   font-size: 0.8rem;
   text-transform: capitalize;
-  padding: 0.5rem 0.7rem;
+  padding: 0.5rem clamp(0.32rem, 1.7vw, 0.7rem);
   border-radius: 0.35rem;
   color: var(--muted-foreground);
 }
@@ -267,8 +270,47 @@ body:has(.admin-module) .plan-diet {
 .record-skeleton > :last-child {
   width: min(65%, 20rem);
 }
-@media (prefers-reduced-motion: reduce) {
-  .record-skeleton > div {
-    animation: none;
+.record-skeleton > div {
+  animation-duration: 1.5s;
+}
+.record-skeleton > :nth-child(2) {
+  animation-delay: 90ms;
+}
+.record-skeleton > :last-child {
+  animation-delay: 180ms;
+}
+.admin-module [role="region"] table button:not([role="checkbox"]) {
+  min-height: 2rem;
+}
+.admin-module [role="region"] table a[href^="tel:"] {
+  min-height: 1.6rem;
+}
+.admin-module .recharts-legend-item-text {
+  color: var(--foreground) !important;
+}
+.admin-module .recharts-tooltip-wrapper {
+  max-width: min(18rem, calc(100vw - 5rem));
+  overflow-wrap: anywhere;
+  white-space: normal !important;
+}
+@media (max-width: 639px) {
+  .module-period {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .module-period button {
+    flex-grow: 1;
+    min-width: 2.75rem;
+    font-size: 0.75rem;
+  }
+  .admin-module .module-sticky {
+    position: static;
+  }
+}
+
+@media (max-width: 639px) {
+  .module-metrics > .module-stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }

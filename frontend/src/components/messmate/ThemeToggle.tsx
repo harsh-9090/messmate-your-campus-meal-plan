@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function ThemeToggle() {
+export function ThemeToggle({ transition = "circle" }: { transition?: "circle" | "fade" }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     if (typeof window !== "undefined") {
@@ -47,10 +47,10 @@ export function ThemeToggle() {
     // Calculate maximum radius to screen corners
     const endRadius = Math.hypot(
       Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y)
+      Math.max(y, window.innerHeight - y),
     );
 
-    const transition = (document as any).startViewTransition(() => {
+    const viewTransition = document.startViewTransition(() => {
       flushSync(() => {
         const root = window.document.documentElement;
         if (nextTheme === "dark") {
@@ -63,8 +63,15 @@ export function ThemeToggle() {
       });
     });
 
-    transition.ready
+    viewTransition.ready
       .then(() => {
+        if (transition === "fade") {
+          document.documentElement.animate(
+            { opacity: [0, 1] },
+            { duration: 160, easing: "ease-out", pseudoElement: "::view-transition-new(root)" },
+          );
+          return;
+        }
         const clipPath = [
           `circle(0px at ${x}px ${y}px)`,
           `circle(${endRadius}px at ${x}px ${y}px)`,
@@ -78,7 +85,7 @@ export function ThemeToggle() {
             duration: 450,
             easing: "cubic-bezier(0.4, 0, 0.2, 1)",
             pseudoElement: "::view-transition-new(root)",
-          }
+          },
         );
       })
       .catch(() => {});

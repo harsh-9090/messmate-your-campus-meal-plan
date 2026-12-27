@@ -141,7 +141,7 @@ function AdminFeedbackPage() {
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <span className="text-xs font-bold text-muted-foreground/60 w-5 shrink-0">
+                            <span className="text-xs font-bold text-muted-foreground w-5 shrink-0">
                               #{idx + 1}
                             </span>
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -149,12 +149,12 @@ function AdminFeedbackPage() {
                                 {dish.dish_name}
                               </span>
                               {isTop && (
-                                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border-0 text-[10px] shrink-0">
+                                <Badge className="bg-emerald-500/10 text-success font-bold border-0 text-[10px] shrink-0">
                                   Popular
                                 </Badge>
                               )}
                               {isLow && (
-                                <Badge className="bg-red-500/10 text-red-600 dark:text-red-400 font-bold border-0 text-[10px] shrink-0">
+                                <Badge className="bg-red-500/10 text-destructive font-bold border-0 text-[10px] shrink-0">
                                   Review Needed
                                 </Badge>
                               )}
@@ -171,7 +171,7 @@ function AdminFeedbackPage() {
 
                         {/* Visual Progress Rating Bar */}
                         <div className="space-y-1">
-                          <div className="flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                          <div className="flex h-2 overflow-hidden rounded-full bg-muted">
                             {[5, 4, 3, 2, 1].map((ratingVal) => {
                               const count = dish.breakdown[ratingVal] || 0;
                               const pct =
@@ -193,7 +193,7 @@ function AdminFeedbackPage() {
                               );
                             })}
                           </div>
-                          <div className="flex justify-between text-[9px] font-bold text-muted-foreground/60 uppercase tracking-wide">
+                          <div className="flex justify-between text-[9px] font-bold text-muted-foreground uppercase tracking-wide">
                             <span>Negative</span>
                             <span>Neutral</span>
                             <span>Positive</span>
@@ -240,7 +240,12 @@ function AdminFeedbackPage() {
                   No reviews found matching the filter.
                 </div>
               ) : (
-                <div className="space-y-4 max-h-[600px] overflow-y-auto pr-1">
+                <div
+                  className="space-y-4 max-h-[600px] overflow-y-auto pr-1"
+                  role="region"
+                  aria-label="Student reviews"
+                  tabIndex={0}
+                >
                   {filteredComments.map((comment) => (
                     <div
                       key={comment.id}
@@ -254,7 +259,7 @@ function AdminFeedbackPage() {
                             <span className="font-semibold text-primary">{comment.dish_name}</span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-lg text-xs font-bold shrink-0">
+                        <div className="flex items-center gap-0.5 bg-amber-500/10 text-warning px-2 py-0.5 rounded-lg text-xs font-bold shrink-0">
                           <Star className="h-3 w-3 fill-amber-500" />
                           <span>{comment.rating}</span>
                         </div>

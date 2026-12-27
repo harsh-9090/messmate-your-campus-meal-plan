@@ -1,19 +1,19 @@
-import { EmptyRecords } from "@/components/admin/RecordControls";
+import { EmptyRecords, StatusBadge } from "@/components/admin/RecordControls";
 import { Table } from "@/components/ui/table";
 import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import React, { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { reportsApi, configApi } from "@/lib/messmate/api";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { PlanBadge } from "@/components/messmate/PlanBadge";
 
 import { daysRemaining, formatDate } from "@/lib/messmate/dateHelpers";
-import { Send, Clock } from "lucide-react";
+import { Send } from "lucide-react";
 import type { Member } from "@/lib/messmate/types";
 import { ViewMemberDialog, RenewMemberDialog } from "@/components/messmate/MemberAdminDialogs";
 import { useQueryClient } from "@tanstack/react-query";
@@ -143,16 +143,9 @@ function ExpiringPage() {
                           </div>
                         </div>
                       </div>
-                      <Badge
-                        variant={days === 0 ? "destructive" : days === 1 ? "default" : "secondary"}
-                        className={
-                          days === 1
-                            ? "bg-orange-500 hover:bg-orange-600 text-white shrink-0"
-                            : "shrink-0"
-                        }
-                      >
+                      <StatusBadge tone={days === 0 ? "error" : days === 1 ? "warning" : "neutral"}>
                         {days === 0 ? "Today" : days === 1 ? "Tomorrow" : `${days} days`}
-                      </Badge>
+                      </StatusBadge>
                     </div>
 
                     <div className="flex justify-between items-center text-sm bg-muted/30 p-2.5 rounded-lg mt-1">
@@ -288,16 +281,11 @@ function ExpiringPage() {
                           />
                         </td>
                         <td className="px-4 py-3">
-                          <Badge
-                            variant={
-                              days === 0 ? "destructive" : days === 1 ? "default" : "secondary"
-                            }
-                            className={
-                              days === 1 ? "bg-orange-500 hover:bg-orange-600 text-white" : ""
-                            }
+                          <StatusBadge
+                            tone={days === 0 ? "error" : days === 1 ? "warning" : "neutral"}
                           >
                             {days === 0 ? "Today" : days === 1 ? "Tomorrow" : `${days} days`}
-                          </Badge>
+                          </StatusBadge>
                         </td>
                         <td className="px-4 py-3 hidden sm:table-cell text-muted-foreground">
                           {formatDate(m.subscription.endDate)}

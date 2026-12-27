@@ -1,4 +1,5 @@
 import { ChartData } from "@/components/admin/ChartData";
+import { chartTooltipProps } from "@/components/admin/chartTooltip";
 import { ModulePage, ModuleRead } from "@/components/admin/ModulePage";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -32,7 +33,7 @@ import {
   FileText,
 } from "lucide-react";
 import { formatINR } from "@/lib/messmate/dateHelpers";
-import React, { useState } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -189,8 +190,12 @@ function FinancePage() {
                   </div>
                   {data.renewals_trend.length > 0 && (
                     <div className="h-72">
-                      <ResponsiveContainer minWidth={0} minHeight={0}>
-                        <AreaChart data={data.renewals_trend}>
+                      <ResponsiveContainer
+                        initialDimension={{ width: 0, height: 288 }}
+                        minWidth={0}
+                        minHeight={0}
+                      >
+                        <AreaChart accessibilityLayer data={data.renewals_trend}>
                           <defs>
                             <linearGradient id="colorRenewals" x1="0" y1="0" x2="0" y2="1">
                               <stop offset="5%" stopColor={PRIMARY_COLOR} stopOpacity={0.8} />
@@ -200,11 +205,7 @@ function FinancePage() {
                           <XAxis dataKey="period_label" stroke="currentColor" fontSize={11} />
                           <YAxis stroke="currentColor" fontSize={11} />
                           <Tooltip
-                            contentStyle={{
-                              background: "var(--popover)",
-                              border: "1px solid var(--border)",
-                              borderRadius: 8,
-                            }}
+                            {...chartTooltipProps}
                             labelStyle={{
                               color: "var(--foreground)",
                               fontWeight: "bold",
@@ -243,8 +244,12 @@ function FinancePage() {
                 </div>
                 {data.monthly.length > 0 && (
                   <div className="h-72">
-                    <ResponsiveContainer minWidth={0} minHeight={0}>
-                      <BarChart data={data.monthly}>
+                    <ResponsiveContainer
+                      initialDimension={{ width: 0, height: 288 }}
+                      minWidth={0}
+                      minHeight={0}
+                    >
+                      <BarChart accessibilityLayer data={data.monthly}>
                         <XAxis dataKey="month" stroke="currentColor" fontSize={11} />
                         <YAxis
                           stroke="currentColor"
@@ -252,12 +257,8 @@ function FinancePage() {
                           tickFormatter={(v) => `₹${v / 1000}k`}
                         />
                         <Tooltip
+                          {...chartTooltipProps}
                           cursor={{ fill: "var(--muted)", opacity: 0.2 }}
-                          contentStyle={{
-                            background: "var(--popover)",
-                            border: "1px solid var(--border)",
-                            borderRadius: 8,
-                          }}
                           formatter={(v) => [formatINR(Number(v)), "Revenue"]}
                         />
                         <Bar
@@ -284,8 +285,12 @@ function FinancePage() {
                 </div>
                 {data.methods.length > 0 && (
                   <div className="h-72">
-                    <ResponsiveContainer minWidth={0} minHeight={0}>
-                      <PieChart>
+                    <ResponsiveContainer
+                      initialDimension={{ width: 0, height: 288 }}
+                      minWidth={0}
+                      minHeight={0}
+                    >
+                      <PieChart accessibilityLayer>
                         <Pie
                           isAnimationActive={false}
                           data={data.methods}
@@ -299,11 +304,7 @@ function FinancePage() {
                           ))}
                         </Pie>
                         <Tooltip
-                          contentStyle={{
-                            background: "var(--popover)",
-                            border: "1px solid var(--border)",
-                            borderRadius: 8,
-                          }}
+                          {...chartTooltipProps}
                           formatter={(v) => [formatINR(Number(v)), "Total"]}
                         />
                         <Legend verticalAlign="bottom" height={36} />
@@ -324,8 +325,17 @@ function FinancePage() {
                 </div>
                 {data.plans.length > 0 && (
                   <div className="h-64">
-                    <ResponsiveContainer minWidth={0} minHeight={0}>
-                      <BarChart data={data.plans} layout="vertical" margin={{ left: 40 }}>
+                    <ResponsiveContainer
+                      initialDimension={{ width: 0, height: 256 }}
+                      minWidth={0}
+                      minHeight={0}
+                    >
+                      <BarChart
+                        accessibilityLayer
+                        data={data.plans}
+                        layout="vertical"
+                        margin={{ left: 0 }}
+                      >
                         <XAxis type="number" hide />
                         <YAxis
                           dataKey="name"
@@ -335,6 +345,7 @@ function FinancePage() {
                           width={100}
                         />
                         <Tooltip
+                          {...chartTooltipProps}
                           content={(props) => {
                             const { active, payload } = props;
                             if (active && payload && payload.length) {
